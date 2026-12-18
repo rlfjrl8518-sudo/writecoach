@@ -76,8 +76,8 @@ export default function CalendarPage() {
   const selectedItems = selected ? (byDate.get(selected) ?? []) : [];
 
   return (
-    <div>
-      <div className="px-sec-title" style={{ marginBottom: 18 }}>暦 달력</div>
+    <div className="page">
+      <header className="page-head" style={{ marginBottom: 12 }}><h1>기록</h1><a href="/report" className="meta" style={{ padding: '8px 0' }}>월간 리포트</a></header>
       <p className="serif-font" style={{ fontSize: 13, color: 'var(--dim-star)', marginBottom: 20, lineHeight: 1.8 }}>
         글쓰기·문장 수집·카피 수집 기록을 날짜별로 모아 봐요.
       </p>
@@ -147,7 +147,7 @@ export default function CalendarPage() {
 
       {selected && (
         <div style={{ marginTop: 20 }}>
-          <div className="px-sec-title" style={{ marginBottom: 14 }}>✦ {selected.replace(/-/g, '.')} ({selectedItems.length}개)</div>
+          <div className="px-sec-title" style={{ marginBottom: 14 }}>{selected.replace(/-/g, '.')} ({selectedItems.length}개)</div>
           {selectedItems.length === 0 ? (
             <div className="px-empty">
               <div className="px-empty-icon">暦</div>

@@ -18,8 +18,8 @@ export async function POST(req: NextRequest) {
     const prefs = await readPrefs(user);
     if (!prefs.subs.length) return Response.json({ error: 'NO_SUBS' }, { status: 404, headers: noStore });
     const r = await sendToSubs(prefs.subs, {
-      title: '산마루 서재',
-      body: '묵당이다. 이 종이 울리면 붓을 들게. 시험 삼아 한 번 울려 보았지.',
+      title: '백지첩',
+      body: '알림이 잘 와요. 정한 시각까지 쓰지 않은 날에 이렇게 한 번 알려 드려요.',
       url: '/practice',
       tag: 'writecoach-test',
     });

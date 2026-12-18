@@ -13,9 +13,9 @@ function DarkTooltip({ active, payload, label }: TooltipProps) {
       background: 'var(--card-bg)', border: '1px solid var(--accent)',
       padding: '8px 12px', fontSize: 11, color: 'var(--text)',
     }}>
-      {label && <div className="pixel-font" style={{ fontSize: 7, color: 'var(--dim-star)', marginBottom: 4 }}>{label}</div>}
+      {label && <div className="pixel-font" style={{ fontSize: 13, color: 'var(--dim-star)', marginBottom: 4 }}>{label}</div>}
       {payload.map((p, i) => (
-        <div key={i} className="pixel-font" style={{ fontSize: 9, color: 'var(--moon)' }}>{p.value}</div>
+        <div key={i} className="pixel-font" style={{ fontSize: 13, color: 'var(--moon)' }}>{p.value}</div>
       ))}
     </div>
   );
@@ -35,7 +35,7 @@ export default function DashboardCharts({ last30, structures, senses }: Props) {
       {/* 점수 추이 */}
       {last30.length > 1 && (
         <div className="px-card" style={{ marginBottom: 18 }}>
-          <div className="pixel-font" style={{ fontSize: 7, color: 'var(--dim-star)', marginBottom: 14 }}>✦ 최근 30일 점수 추이</div>
+          <div className="pixel-font" style={{ fontSize: 13, color: 'var(--dim-star)', marginBottom: 14 }}>최근 30일 점수 추이</div>
           <ResponsiveContainer width="100%" height={170}>
             <LineChart data={last30} margin={{ top: 4, right: 8, bottom: 4, left: -20 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="rgba(42,42,90,0.8)" />
@@ -52,7 +52,7 @@ export default function DashboardCharts({ last30, structures, senses }: Props) {
       {/* 구조 분포 + 감각 레이더 */}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, marginBottom: 14 }} className="grid-2">
         <div className="px-card">
-          <div className="pixel-font" style={{ fontSize: 7, color: 'var(--dim-star)', marginBottom: 12 }}>✦ 문장 구조 분포</div>
+          <div className="pixel-font" style={{ fontSize: 13, color: 'var(--dim-star)', marginBottom: 12 }}>문장 구조 분포</div>
           {structures.length === 0
             ? <p style={{ fontSize: 11, color: 'var(--card-border)' }}>아직 데이터가 없어요</p>
             : (
@@ -70,7 +70,7 @@ export default function DashboardCharts({ last30, structures, senses }: Props) {
         </div>
 
         <div className="px-card">
-          <div className="pixel-font" style={{ fontSize: 7, color: 'var(--dim-star)', marginBottom: 12 }}>✦ 감각 표현 분포</div>
+          <div className="pixel-font" style={{ fontSize: 13, color: 'var(--dim-star)', marginBottom: 12 }}>감각 표현 분포</div>
           {noSenses
             ? <p style={{ fontSize: 11, color: 'var(--card-border)' }}>아직 데이터가 없어요</p>
             : (

@@ -4,11 +4,6 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { getCurrentUser, signInWithGoogle, isSupabaseConfigured } from '@/lib/supabase';
 
-const FEATURES = [
-  { icon: '✏', title: 'AI 글쓰기 분석', desc: '내 글의 구조, 감각 표현, 개선점을 자동으로 분석해드려요.' },
-  { icon: '◎', title: '매일 글쓰기 훈련', desc: '맞춤 미션과 평가로 꾸준한 글쓰기 습관을 만들어요.' },
-  { icon: '☁', title: '기기간 동기화', desc: 'PC · 모바일 어디서든 내 기록에 바로 접근해요.' },
-];
 
 function GoogleIcon({ white = false }: { white?: boolean }) {
   const fill = white ? 'rgba(255,255,255,0.92)' : undefined;
@@ -50,32 +45,11 @@ export default function LoginPage() {
       {/* 로고 */}
       <div style={{ textAlign: 'center', marginBottom: 36 }}>
         <Link href="/" style={{ textDecoration: 'none' }}>
-          <div style={{ fontSize: 26, fontWeight: 800, color: 'var(--accent)', letterSpacing: '-0.02em', fontFamily: 'Pretendard, sans-serif' }}>
-            ✦ 글<span style={{ color: 'var(--text)' }}>습관</span>
-          </div>
+          <div className="t-title" style={{ fontSize: 30, color: 'var(--ink)' }}>백지첩</div>
         </Link>
         <div style={{ fontSize: 13, color: 'var(--dim-star)', marginTop: 8, lineHeight: 1.7 }}>
-          AI와 함께 매일 성장하는 글쓰기 훈련
+          원고지에 쓰고, 고치고, 다시 쓰는 글쓰기 공책
         </div>
-      </div>
-
-      {/* 피처 */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 32 }}>
-        {FEATURES.map(f => (
-          <div key={f.title} className="px-card" style={{ display: 'flex', gap: 14, alignItems: 'flex-start', padding: '14px 18px' }}>
-            <div style={{
-              width: 38, height: 38, borderRadius: 10, background: 'var(--accent-dim)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontSize: 17, color: 'var(--accent)', flexShrink: 0,
-            }}>
-              {f.icon}
-            </div>
-            <div>
-              <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)', marginBottom: 3, letterSpacing: '-0.01em' }}>{f.title}</div>
-              <div style={{ fontSize: 12, color: 'var(--dim-star)', lineHeight: 1.6 }}>{f.desc}</div>
-            </div>
-          </div>
-        ))}
       </div>
 
       {/* 버튼 */}

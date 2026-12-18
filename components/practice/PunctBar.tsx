@@ -20,9 +20,9 @@ export default function PunctBar({ target, value, onChange }: {
     requestAnimationFrame(() => { el?.focus(); el?.setSelectionRange(caret, caret); });
   }
   return (
-    <div style={{ display: 'flex', gap: 4, overflowX: 'auto', padding: '6px 0', WebkitOverflowScrolling: 'touch' }} aria-label="문장부호 넣기">
+    <div className="punct-wrap" style={{ display: 'flex', gap: 4, overflowX: 'auto', padding: '6px 0', WebkitOverflowScrolling: 'touch' }} aria-label="문장부호 넣기">
       {MARKS.map(m => (
-        <button key={m} type="button" className="g-btn sm" style={{ margin: 2, minWidth: 34, flexShrink: 0 }}
+        <button key={m} type="button" className="g-btn sm" style={{ margin: 0, minWidth: 34, flexShrink: 0 }}
           onMouseDown={e => e.preventDefault()} onClick={() => insert(m)}>{m.replace(' ', '')}</button>
       ))}
     </div>

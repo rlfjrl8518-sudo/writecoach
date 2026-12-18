@@ -33,7 +33,7 @@ function BookCard({ book, noteCount, onClick }: { book: Book; noteCount: number;
         <div style={{ fontSize: 12, color: 'var(--dim-star)', marginBottom: 6 }}>{book.author}</div>
       )}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 11, color: 'var(--dim-star)' }}>
-        <span className="pixel-font" style={{ fontSize: 6.5 }}>
+        <span className="pixel-font" style={{ fontSize: 13.5 }}>
           {book.status === '완독' && book.finishedAt ? `완독 ${fmtDate(book.finishedAt)}` : `시작 ${fmtDate(book.startedAt)}`}
         </span>
         <span>· 기록 {noteCount}개</span>
@@ -75,7 +75,7 @@ function NoteItem({
       </span>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-          <span className="pixel-font" style={{ fontSize: 6.5, color: 'var(--dim-star)' }}>{fmtDate(note.date)}</span>
+          <span className="pixel-font" style={{ fontSize: 13.5, color: 'var(--dim-star)' }}>{fmtDate(note.date)}</span>
           {note.progress && <span className="px-tag-expr">{note.progress}</span>}
           {onDelete && (
             <button
@@ -337,7 +337,7 @@ export default function BooksPage() {
                 <button
                   onClick={() => handleEditBookStart(selectedBook)}
                   style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--dim-star)', fontSize: 12, opacity: 0.7 }}
-                >✎ 수정</button>
+                >수정</button>
                 <button
                   onClick={() => handleDeleteBook(selectedBook.id)}
                   style={{ marginLeft: 'auto', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--bad)', fontSize: 12, opacity: 0.7 }}
@@ -354,13 +354,13 @@ export default function BooksPage() {
           </div>
           {!editingBook && selectedBook.status === '읽는 중' && (
             <button className="px-btn-ghost" style={{ fontSize: 12 }} onClick={() => handleMarkFinished(selectedBook.id)}>
-              ✦ 완독으로 표시
+              완독으로 표시
             </button>
           )}
         </div>
 
         <div className="px-card">
-          <div className="pixel-font" style={{ fontSize: 7, color: 'var(--dim-star)', marginBottom: 14 }}>✦ 기록 추가</div>
+          <div className="pixel-font" style={{ fontSize: 13, color: 'var(--dim-star)', marginBottom: 14 }}>기록 추가</div>
           <form onSubmit={e => handleAddNote(selectedBook.id, e)}>
             <div style={{ marginBottom: 10 }}>
               <label className="px-label">진도 <span style={{ fontSize: 10, color: 'var(--dim-star)', fontWeight: 400 }}>(선택)</span></label>
@@ -384,11 +384,11 @@ export default function BooksPage() {
                 style={{ minHeight: 90 }}
               />
             </div>
-            <button type="submit" className="px-btn px-btn-accent">✦ 기록 남기기</button>
+            <button type="submit" className="px-btn px-btn-accent">기록 남기기</button>
           </form>
         </div>
 
-        <div className="px-sec-title" style={{ marginBottom: 14 }}>✦ 읽은 기록 ({timeline.length}개)</div>
+        <div className="px-sec-title" style={{ marginBottom: 14 }}>읽은 기록 ({timeline.length}개)</div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 24 }}>
           {timeline.length === 0 && (
             <div className="px-empty">
@@ -414,14 +414,14 @@ export default function BooksPage() {
   }
 
   return (
-    <div>
-      <div className="px-sec-title" style={{ marginBottom: 18 }}>册 책 읽기 기록</div>
+    <div className="page">
+      <header className="page-head" style={{ marginBottom: 12 }}><h1>책</h1></header>
       <p className="serif-font" style={{ fontSize: 13, color: 'var(--dim-star)', marginBottom: 20, lineHeight: 1.8 }}>
         지금 읽고 있는 책을 등록하고, 읽어가며 든 생각을 조금씩 기록해보세요.
       </p>
 
       <div className="px-card" style={{ marginBottom: 24 }}>
-        <div className="pixel-font" style={{ fontSize: 7, color: 'var(--dim-star)', marginBottom: 14 }}>✦ 새 책 등록</div>
+        <div className="pixel-font" style={{ fontSize: 13, color: 'var(--dim-star)', marginBottom: 14 }}>새 책 등록</div>
         <form onSubmit={handleAddBook}>
           <div style={{ marginBottom: 10 }}>
             <label className="px-label">제목</label>
@@ -431,11 +431,11 @@ export default function BooksPage() {
             <label className="px-label">저자 <span style={{ fontSize: 10, color: 'var(--dim-star)', fontWeight: 400 }}>(선택)</span></label>
             <input className="px-input" placeholder="저자명" value={author} onChange={e => setAuthor(e.target.value)} />
           </div>
-          <button type="submit" className="px-btn px-btn-accent">✦ 등록</button>
+          <button type="submit" className="px-btn px-btn-accent">등록</button>
         </form>
       </div>
 
-      <div className="px-sec-title" style={{ marginBottom: 14 }}>✦ 읽는 중 ({reading.length}개)</div>
+      <div className="px-sec-title" style={{ marginBottom: 14 }}>읽는 중 ({reading.length}개)</div>
       {reading.length === 0 ? (
         <div className="px-empty" style={{ marginBottom: 24 }}>
           <div className="px-empty-icon">册</div>
@@ -457,7 +457,7 @@ export default function BooksPage() {
       {others.length > 0 && (
         <div>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
-            <div className="px-sec-title" style={{ marginBottom: 0 }}>✦ 완독 · 중단 ({filteredOthers.length}/{others.length}개)</div>
+            <div className="px-sec-title" style={{ marginBottom: 0 }}>완독 · 중단 ({filteredOthers.length}/{others.length}개)</div>
             <input
               className="px-input" placeholder="제목·저자 검색" value={booksQuery}
               onChange={e => setBooksQuery(e.target.value)}
@@ -481,8 +481,8 @@ export default function BooksPage() {
                       marginBottom: isOpen ? 8 : 0, fontFamily: 'Pretendard, sans-serif',
                     }}
                   >
-                    <span className="pixel-font" style={{ fontSize: 9, color: 'var(--card-border)' }}>{isOpen ? '▾' : '▸'}</span>
-                    <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>📁 {group.label}</span>
+                    <span className="pixel-font" style={{ fontSize: 13, color: 'var(--card-border)' }}>{isOpen ? '▾' : '▸'}</span>
+                    <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>{group.label}</span>
                     <span style={{ fontSize: 12, color: 'var(--dim-star)', marginLeft: 'auto' }}>{group.items.length}개</span>
                   </button>
                   {isOpen && (

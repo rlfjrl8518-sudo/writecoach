@@ -26,7 +26,7 @@ function CallbackInner() {
 
   return (
     <div style={{ textAlign: 'center', padding: '100px 20px' }}>
-      <div style={{ fontSize: 28, marginBottom: 20, color: 'var(--accent)', animation: 'spin 1.5s linear infinite', display: 'inline-block' }}>✦</div>
+      <div style={{ fontSize: 28, marginBottom: 20, color: 'var(--accent)', animation: 'spin 1.5s linear infinite', display: 'inline-block' }}></div>
       <p style={{ fontSize: 15, color: 'var(--dim-star)', lineHeight: 1.8, marginTop: 16 }}>
         {status || 'Google 로그인 처리 중...'}
       </p>

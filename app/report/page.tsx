@@ -243,10 +243,8 @@ export default function ReportPage() {
   }
 
   return (
-    <div style={{ maxWidth: 720, margin: '0 auto' }}>
-      <div style={{ fontSize: 22, fontWeight: 700, color: 'var(--text)', letterSpacing: '-0.03em', marginBottom: 28 }}>
-        성장 리포트
-      </div>
+    <div className="page-narrow">
+      <header className="page-head"><h1>월간 리포트</h1><a href="/calendar" className="meta" style={{ padding: '8px 0' }}>달력</a></header>
 
       {noData ? (
         <div className="px-card" style={{ textAlign: 'center', padding: '60px 20px' }}>
@@ -302,13 +300,13 @@ export default function ReportPage() {
                   </div>
                 ))}
                 <button className="px-btn-ghost-sm" onClick={handleSynthesizeWeaknesses} disabled={weakLoading} style={{ alignSelf: 'flex-start' }}>
-                  {weakLoading ? '★ 다시 진단 중...' : '↻ 다시 진단받기'}
+                  {weakLoading ? '다시 진단 중...' : '다시 진단받기'}
                 </button>
               </div>
             ) : (
               <div>
                 <button className="px-btn px-btn-accent" onClick={handleSynthesizeWeaknesses} disabled={weakLoading}>
-                  {weakLoading ? '★ 진단 중...' : '✦ AI로 약점 진단받기'}
+                  {weakLoading ? '진단 중...' : 'AI로 약점 진단받기'}
                 </button>
                 {weakErr && (
                   <div style={{ marginTop: 10, fontSize: 11, color: 'var(--bad)', padding: '8px 12px', borderLeft: '2px solid var(--bad-border)', background: 'var(--bad-dim)' }}>
@@ -336,13 +334,13 @@ export default function ReportPage() {
                   </div>
                 ))}
                 <button className="px-btn-ghost-sm" onClick={handleSynthesizeStrengths} disabled={strLoading} style={{ alignSelf: 'flex-start' }}>
-                  {strLoading ? '★ 다시 진단 중...' : '↻ 다시 진단받기'}
+                  {strLoading ? '다시 진단 중...' : '다시 진단받기'}
                 </button>
               </div>
             ) : (
               <div>
                 <button className="px-btn px-btn-accent" onClick={handleSynthesizeStrengths} disabled={strLoading}>
-                  {strLoading ? '★ 진단 중...' : '✦ AI로 강점 진단받기'}
+                  {strLoading ? '진단 중...' : 'AI로 강점 진단받기'}
                 </button>
                 {strErr && (
                   <div style={{ marginTop: 10, fontSize: 11, color: 'var(--bad)', padding: '8px 12px', borderLeft: '2px solid var(--bad-border)', background: 'var(--bad-dim)' }}>
