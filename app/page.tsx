@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { loadDB, type DB } from '@/lib/db';
 import { progress, writtenDays, monthSummary, todayKey } from '@/lib/progress';
 import { chapterOf, WORDS, QUESTIONS } from '@/lib/curriculum';
+import { craftOfDay } from '@/lib/craft';
 
 const DRAFT_KEY = 'writing_draft';
 const STEP_NAME = { warmup: '고쳐 쓰기', write: '한 편 쓰기', revise: '퇴고' } as const;
@@ -38,6 +39,7 @@ export default function TodayPage() {
   if (!db) return null;
 
   const pv = progress(db);
+  const craft = craftOfDay(today);
   const cur = pv.current;
   const ch = cur ? chapterOf(cur.su.n) : null;
   const nextStep = cur ? (!cur.steps.warmup ? null : !cur.steps.write ? 'write' : !cur.steps.revise ? 'revise' : null) : null;
@@ -95,6 +97,18 @@ export default function TodayPage() {
             ) : (
               <p className="t-read" style={{ margin: 0 }}>24수를 모두 마쳤어요. 목차에서 아무 수나 다시 해 볼 수 있어요.</p>
             )}
+          </section>
+
+          <section>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+              <h2 className="g-h">오늘의 작법</h2>
+              <Link href="/practice/craft" className="g-dim" style={{ fontSize: 13, padding: '6px 0' }}>작법 노트</Link>
+            </div>
+            <Link href={`/practice/craft#${craft.id}`} className="row-link" style={{ flexDirection: 'column', gap: 4, paddingTop: 2 }}>
+              <small style={{ fontSize: 12 }}>{craft.theme}</small>
+              <span style={{ fontSize: 19 }}>{craft.title}</span>
+              <small style={{ fontSize: 13, whiteSpace: 'normal', lineHeight: 1.6 }}>{craft.practice}</small>
+            </Link>
           </section>
 
           <section>

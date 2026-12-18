@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { loadDB, saveDB, loadSettings, aiReady, mergeExpressions, mergeWeaknesses, type DB, type WritingEntry, type WritingAnalysis } from '@/lib/db';
 import { analyzeWriting, evaluateWarmup, evaluateRevision, type WarmupFeedback, type RevisionFeedback } from '@/lib/openai';
 import { progress, suProgress, todayKey, dayKey, type Step } from '@/lib/progress';
@@ -302,6 +303,10 @@ export default function PracticePage() {
   return (
     <div className="page" style={{ display: 'flex', flexWrap: 'wrap', gap: 56, alignItems: 'flex-start' }}>
       <nav aria-label="24수 목차" className="toc" style={{ flex: '1 1 200px', maxWidth: 240 }}>
+        <div className="seg" style={{ margin: 0 }}>
+          <span style={{ padding: '6px 0', fontSize: 13, borderBottom: '1px solid var(--ink)' }}>24수 수업</span>
+          <Link href="/practice/craft" className="g-dim" style={{ padding: '6px 0', fontSize: 13 }}>작법 노트</Link>
+        </div>
         <div className="g-h" style={{ margin: 0 }}>목차 · 24수 중 {pv.doneCount}수 마침</div>
         {pv.chapters.map(c => (
           <div key={c.ch.n} className="toc-ch">

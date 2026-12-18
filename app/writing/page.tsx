@@ -9,6 +9,7 @@ import {
 import { analyzeWriting, evaluateAppeal, proofreadWriting, type AppealResult } from '@/lib/openai';
 import { requestSync } from '@/lib/sync';
 import Manuscript from '@/components/Manuscript';
+import { suggestCrafts } from '@/lib/craft';
 import { confirmDialog } from '@/components/ConfirmDialog';
 
 const TYPES: WriteType[] = ['묘사문', '설명문', '감상문', '의견문', '기사 리드', '카피라이팅', '에세이', '스토리텔링'];
@@ -124,6 +125,15 @@ function AnalysisDetail({ a, compact = false }: { a: WritingAnalysis; compact?: 
           {a.improvement_suggestions.map((s, i) => <div key={i} style={{ marginBottom: 4 }}>{s}</div>)}
         </div>
       )}
+      {(() => {
+        const cs = suggestCrafts([...(a.weaknesses || []), ...(a.improvement_suggestions || [])]);
+        return cs.length > 0 && (
+          <div style={{ marginTop: 12, fontSize: 14, lineHeight: 1.75 }}>
+            <div className="g-dim" style={{ fontSize: 12, marginBottom: 2 }}>도움이 될 작법</div>
+            {cs.map(c => <div key={c.id}><Link href={`/practice/craft#${c.id}`} style={{ textDecoration: 'underline', textUnderlineOffset: 2 }}>{c.title}</Link></div>)}
+          </div>
+        );
+      })()}
       {(a.improvement_examples || []).map((ex, i) => {
         const arrow = ex.indexOf('→');
         const before = arrow !== -1 ? ex.slice(0, arrow).trim() : '';
