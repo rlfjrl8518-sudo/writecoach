@@ -1,21 +1,17 @@
 import type { Metadata } from 'next';
 import { Gowun_Batang } from 'next/font/google';
 import './globals.css';
-import './ink.css';
 import Navigation from '@/components/Navigation';
-import PixelCharacter from '@/components/PixelCharacter';
 import CloudSync from '@/components/CloudSync';
 import ClientLayout from '@/components/ClientLayout';
 import ConfirmDialogRoot from '@/components/ConfirmDialog';
-import GameLayer from '@/components/game/GameLayer';
-import ScenePlayer from '@/components/game/ScenePlayer';
 import SWRegister from '@/components/SWRegister';
 
 const batang = Gowun_Batang({ weight: ['400', '700'], subsets: ['latin'], variable: '--font-batang', display: 'swap', preload: false });
 
 export const metadata: Metadata = {
-  title: '백지첩 — 산마루 서재의 글쓰기 수련',
-  description: '노작가 묵당의 서재에서 하루 한 수씩, 매일 쓰는 글쓰기 수련',
+  title: '백지첩',
+  description: '원고지에 쓰고, 고치고, 다시 쓰는 글쓰기 공책',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -23,7 +19,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="ko" className={batang.variable} suppressHydrationWarning>
       <head>
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="theme-color" content="#ece3d0" />
+        <meta name="theme-color" content="#F7F4EC" />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -50,9 +46,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <main className="main-layout">
             {children}
           </main>
-          <PixelCharacter />
-          <GameLayer />
-          <ScenePlayer />
         </ClientLayout>
       </body>
     </html>

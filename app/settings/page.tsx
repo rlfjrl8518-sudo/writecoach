@@ -15,7 +15,7 @@ import PushOptIn from '@/components/PushOptIn';
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div style={{ marginBottom: 28 }}>
-      <div className="pixel-font" style={{ fontSize: 7, color: 'var(--dim-star)', borderBottom: '1px solid var(--card-border)', paddingBottom: 8, marginBottom: 16, letterSpacing: '0.12em' }}>
+      <div className="pixel-font" style={{ fontSize: 13, color: 'var(--dim-star)', borderBottom: '1px solid var(--card-border)', paddingBottom: 8, marginBottom: 16, letterSpacing: '0.12em' }}>
         {title}
       </div>
       {children}
@@ -147,7 +147,7 @@ export default function SettingsPage() {
 
   return (
     <div style={{ maxWidth: 680 }}>
-      <div className="px-sec-title" style={{ marginBottom: 24 }}>⚙ SETTINGS</div>
+      <header className="page-head"><h1>설정</h1></header>
 
       {/* 데이터 요약 */}
       <div className="px-card" style={{ marginBottom: 20, display: 'flex', gap: 20, padding: '14px 18px', flexWrap: 'wrap' }}>
@@ -381,7 +381,7 @@ export default function SettingsPage() {
                 </div>
               </div>
               <button className="px-btn-ghost" onClick={handleManualSync} disabled={syncLoading} style={{ opacity: syncLoading ? 0.6 : 1 }}>
-                {syncLoading ? '↻ 동기화 중...' : '↻ 지금 동기화'}
+                {syncLoading ? '동기화 중...' : '지금 동기화'}
               </button>
               {syncMsg && <div style={{ fontSize: 11, marginTop: 8, color: syncMsg.startsWith('오류') ? 'var(--bad)' : 'var(--good)' }}>{syncMsg}</div>}
               <div style={{ fontSize: 11, color: 'var(--dim-star)', marginTop: 10, lineHeight: 1.7 }}>
@@ -408,7 +408,7 @@ export default function SettingsPage() {
                   disabled={syncLoading}
                   style={{ opacity: syncLoading ? 0.6 : 1 }}
                 >
-                  {syncLoading ? '↻ 동기화 중...' : '↻ 지금 동기화'}
+                  {syncLoading ? '동기화 중...' : '지금 동기화'}
                 </button>
                 <button className="px-btn-ghost" onClick={handleLogout}>로그아웃</button>
               </div>
@@ -441,7 +441,7 @@ export default function SettingsPage() {
           )}
         </Section>
 
-        {/* 푸시 알림 — 묵당의 저녁 종 */}
+        {/* 푸시 알림 */}
         <PushOptIn />
 
         <div className="px-divider" />

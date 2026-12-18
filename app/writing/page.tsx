@@ -8,8 +8,7 @@ import {
 } from '@/lib/db';
 import { analyzeWriting, evaluateAppeal, proofreadWriting, type AppealResult } from '@/lib/openai';
 import { requestSync } from '@/lib/sync';
-import { updateJourneyOnWrite, getScoreEmotion } from '@/lib/journey';
-import { Speaker } from '@/components/art/Art';
+import Manuscript from '@/components/Manuscript';
 import { confirmDialog } from '@/components/ConfirmDialog';
 
 const TYPES: WriteType[] = ['묘사문', '설명문', '감상문', '의견문', '기사 리드', '카피라이팅', '에세이', '스토리텔링'];
@@ -29,106 +28,37 @@ const BREAKDOWN_KEYS: (keyof WritingAnalysis['score_breakdown'])[] = [
   '표현력', '전달력', '구체성', '논리성', '가독성',
 ];
 
-function StarLoader({ streamLen = 0 }: { streamLen?: number }) {
-  const [f, setF] = useState(0);
-  useEffect(() => {
-    const t = setInterval(() => setF(n => (n + 1) % 3), 500);
-    return () => clearInterval(t);
-  }, []);
+function Loading({ streamLen = 0, label = '읽는 중' }: { streamLen?: number; label?: string }) {
   return (
-    <div className="star-loader">
-      <div className="anim-bob"><Speaker id="muk" emotion="think" size={72} /></div>
-      <span style={{ fontSize: 12, color: 'var(--dim-star)' }}>묵당 선생이 글을 읽고 있다…</span>
-      <div className="pixel-font" style={{ fontSize: 16, color: 'var(--moon)', letterSpacing: 8 }}>
-        {['★ ☆ ☆', '★ ★ ☆', '★ ★ ★'][f]}
-      </div>
-      <span className="star-loader-text">
-        {streamLen > 0 ? `${streamLen}자 수신 중...` : '연결 중...'}
-      </span>
+    <div style={{ padding: '18px 0' }}>
+      <div className="star-loader" />
+      <div className="star-loader-text">{label}{streamLen > 0 ? ` · ${streamLen}자` : '…'}</div>
     </div>
   );
 }
 
-function BreakdownBar({ label, value }: { label: string; value: number }) {
-  const pct = Math.round((value / 10) * 100);
-  const cls = pct >= 70 ? 'px-bar-fill' : pct >= 45 ? 'px-bar-fill-moon' : 'px-bar-fill-bad';
-  const col = pct >= 70 ? 'var(--accent)' : pct >= 45 ? 'var(--moon)' : 'var(--bad)';
-  return (
-    <div style={{ marginBottom: 10 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-        <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--dim-star)', letterSpacing: '-0.01em' }}>{label}</span>
-        <span style={{ fontSize: 12, fontWeight: 700, color: col, letterSpacing: '-0.02em' }}>{value}/10</span>
-      </div>
-      <div className="px-bar-wrap-thin"><div className={cls} style={{ width: `${pct}%` }} /></div>
-    </div>
-  );
+/** "고치기 전 → 고친 뒤" 예시에서 고치기 전 부분 (원고지에 밑줄 그을 구절) */
+function beforePart(ex: string) {
+  const i = ex.indexOf('→');
+  return (i >= 0 ? ex.slice(0, i) : '').replace(/^[\s"'“”‘’「」]+|[\s"'“”‘’「」]+$/g, '').trim();
+}
+function marksOf(a: WritingAnalysis | null, p: ProofreadResult | null) {
+  return [...(a?.improvement_examples ?? []).map(beforePart), ...(p?.changes ?? []).map(c => c.original)].filter(Boolean);
 }
 
-function StarRating({ score }: { score: number }) {
-  const stars = Math.round(score / 20);
-  return (
-    <span className="px-stars">
-      {Array.from({ length: 5 }, (_, i) => (
-        <span key={i} className={i < stars ? 'star-filled' : 'star-empty'}>{i < stars ? '★' : '☆'}</span>
-      ))}
-    </span>
-  );
-}
-
-function scoreColor(s: number) {
-  return s >= 80 ? 'var(--good)' : s >= 60 ? 'var(--moon)' : 'var(--bad)';
-}
-
-const VERDICT_STYLE = {
-  '인용':     { bg: 'var(--good-dim)',   border: 'var(--good-border)',   color: 'var(--good)',   label: '✦ 인용 — 이의 수용' },
-  '일부 인용': { bg: 'var(--moon-dim)',   border: 'var(--moon)',          color: 'var(--moon)',   label: '◈ 일부 인용' },
-  '기각':     { bg: 'var(--bad-dim)',    border: 'var(--bad-border)',    color: 'var(--bad)',    label: '✕ 기각 — 원판정 유지' },
-};
+const VERDICT_TEXT = { '인용': '의견을 받아들였어요', '일부 인용': '일부만 받아들였어요', '기각': '처음 평가를 유지해요' } as const;
 
 function AppealResultView({ appeal, originalScore, onReset }: { appeal: AppealResult; originalScore: number; onReset: () => void }) {
-  const vs = VERDICT_STYLE[appeal.verdict];
-  const scoreChanged = appeal.revisedScore !== originalScore;
+  const changed = appeal.revisedScore !== originalScore;
   return (
     <div className="animate-fade-in">
-      <div className="pixel-font" style={{ fontSize: 6.5, color: 'var(--dim-star)', marginBottom: 10 }}>✦ 재심 판정</div>
-
-      {/* 판정 배너 */}
-      <div style={{ padding: '12px 16px', background: vs.bg, border: `1.5px solid ${vs.border}`, borderRadius: 10, marginBottom: 14 }}>
-        <div style={{ fontSize: 14, fontWeight: 700, color: vs.color, fontFamily: 'Pretendard, sans-serif', marginBottom: scoreChanged ? 8 : 0 }}>
-          {vs.label}
-        </div>
-        {scoreChanged && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 6 }}>
-            <span style={{ fontSize: 22, fontWeight: 800, color: 'var(--dim-star)', fontFamily: 'Pretendard, sans-serif', textDecoration: 'line-through', opacity: 0.5 }}>{originalScore}</span>
-            <span style={{ fontSize: 16, color: vs.color }}>→</span>
-            <span style={{ fontSize: 28, fontWeight: 800, color: vs.color, fontFamily: 'Pretendard, sans-serif' }}>{appeal.revisedScore}</span>
-            <span style={{ fontSize: 12, color: vs.color, fontFamily: 'Pretendard, sans-serif' }}>점</span>
-          </div>
-        )}
+      <div style={{ fontSize: 14, fontWeight: 500, color: appeal.verdict === '기각' ? 'var(--ink-3)' : 'var(--green)' }}>
+        {VERDICT_TEXT[appeal.verdict]}{changed && <> · <span className="strike">{originalScore}</span> → {appeal.revisedScore}점</>}
       </div>
-
-      {/* 판정 이유 */}
-      <div style={{ fontSize: 13, color: 'var(--text)', lineHeight: 1.9, padding: '10px 14px', background: 'var(--bg-subtle)', borderLeft: '3px solid var(--card-border)', borderRadius: '0 6px 6px 0', marginBottom: 14, fontFamily: 'Pretendard, sans-serif' }}>
-        {appeal.reasoning}
-      </div>
-
-      {/* 수용 / 기각 포인트 */}
-      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
-        {appeal.acceptedPoints.length > 0 && (
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div className="pixel-font" style={{ fontSize: 6, color: 'var(--good-border)', marginBottom: 6 }}>✦ 수용한 주장</div>
-            {appeal.acceptedPoints.map(p => <span key={p} className="px-tag-good" style={{ display: 'block', marginBottom: 4 }}>{p}</span>)}
-          </div>
-        )}
-        {appeal.rejectedPoints.length > 0 && (
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div className="pixel-font" style={{ fontSize: 6, color: 'var(--bad-border)', marginBottom: 6 }}>✦ 기각한 주장</div>
-            {appeal.rejectedPoints.map(p => <span key={p} className="px-tag-weak" style={{ display: 'block', marginBottom: 4 }}>{p}</span>)}
-          </div>
-        )}
-      </div>
-
-      <button className="px-btn-ghost" style={{ fontSize: 11 }} onClick={onReset}>↩ 다시 이의 제기</button>
+      <p className="feedback">{appeal.reasoning}</p>
+      {appeal.acceptedPoints.length > 0 && <div style={{ fontSize: 13, marginTop: 8 }}><span className="g-dim">받아들인 점 · </span>{appeal.acceptedPoints.join(' / ')}</div>}
+      {appeal.rejectedPoints.length > 0 && <div style={{ fontSize: 13, marginTop: 4 }}><span className="g-dim">받아들이지 않은 점 · </span>{appeal.rejectedPoints.join(' / ')}</div>}
+      <button className="link-btn quiet" onClick={onReset}>다시 남기기</button>
     </div>
   );
 }
@@ -144,151 +74,67 @@ function ProofreadPanel({
   originalText: string;
   onReanalyze: () => void;
 }) {
-  if (loading) return <StarLoader streamLen={streamLen} />;
+  if (loading) return <Loading streamLen={streamLen} label="고쳐 쓰는 중" />;
   if (!result) return null;
   return (
     <div className="animate-fade-in">
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-        <div style={{ display: 'flex', gap: 6 }}>
-          {(['original', 'corrected'] as const).map(t => (
-            <button key={t} onClick={() => onTabChange(t)} style={{
-              padding: '5px 14px', fontSize: 12, fontWeight: tab === t ? 700 : 400,
-              border: `1.5px solid ${tab === t ? 'var(--accent)' : 'var(--card-border)'}`,
-              background: tab === t ? 'var(--accent)' : 'transparent',
-              color: tab === t ? 'var(--on-accent)' : 'var(--dim-star)',
-              borderRadius: 8, cursor: 'pointer', fontFamily: 'Pretendard, sans-serif',
-            }}>
-              {t === 'original' ? '원문' : '첨삭본'}
-            </button>
-          ))}
+      {result.changes.map((c, i) => (
+        <div key={i} style={{ padding: '14px 0', borderTop: '1px solid var(--rule)' }}>
+          <div className="g-dim" style={{ fontSize: 12, marginBottom: 4 }}>{c.reason}</div>
+          <div className="t-read strike" style={{ fontSize: 15, lineHeight: 1.8 }}>{c.original}</div>
+          <div className="t-read fix" style={{ fontSize: 15, lineHeight: 1.8 }}>{c.revised}</div>
         </div>
-        <button onClick={onReanalyze} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--dim-star)', fontSize: 11 }}>↺ 재첨삭</button>
+      ))}
+      <div className="seg" style={{ marginTop: 14 }}>
+        {(['corrected', 'original'] as const).map(t => (
+          <button key={t} className={tab === t ? 'on' : ''} onClick={() => onTabChange(t)}>{t === 'original' ? '원문' : '고친 글 전체'}</button>
+        ))}
+        <button onClick={onReanalyze}>다시 첨삭</button>
       </div>
-      <p style={{
-        fontSize: 13, color: 'var(--text)', lineHeight: 1.9, whiteSpace: 'pre-wrap',
-        padding: '12px 14px', marginBottom: 14,
-        background: tab === 'corrected' ? 'var(--accent-dim)' : 'var(--bg-subtle)',
-        borderLeft: `3px solid ${tab === 'corrected' ? 'var(--accent)' : 'var(--card-border)'}`,
-        borderRadius: '0 6px 6px 0',
-      }}>
+      <p className="t-read" style={{ fontSize: 15, lineHeight: 1.95, whiteSpace: 'pre-wrap', margin: 0, color: 'var(--ink-2)' }}>
         {tab === 'original' ? originalText : result.corrected}
       </p>
-      {result.changes.length > 0 && (
-        <div>
-          <div className="pixel-font" style={{ fontSize: 6.5, color: 'var(--moon)', marginBottom: 8 }}>✦ 수정 포인트</div>
-          {result.changes.map((c, i) => (
-            <div key={i} style={{
-              marginBottom: 8, padding: '10px 14px',
-              background: 'var(--moon-dim)', borderLeft: '3px solid var(--moon)',
-              borderRadius: '0 6px 6px 0',
-            }}>
-              <span className="px-badge px-badge-moon" style={{ fontSize: 10, padding: '2px 8px', marginBottom: 6, display: 'inline-block' }}>{c.reason}</span>
-              <div style={{ fontSize: 12, color: 'var(--dim-star)', textDecoration: 'line-through', lineHeight: 1.7, marginBottom: 4 }}>{c.original}</div>
-              <div style={{ fontSize: 13, color: 'var(--moon)', fontWeight: 500, lineHeight: 1.8 }}>→ {c.revised}</div>
-            </div>
-          ))}
-        </div>
-      )}
     </div>
   );
 }
 
 function AnalysisDetail({ a, compact = false }: { a: WritingAnalysis; compact?: boolean }) {
-  const scoreEmotion = getScoreEmotion(a.score);
+  const bd = BREAKDOWN_KEYS.map(k => `${k} ${a.score_breakdown?.[k] ?? 0}`).join(' · ');
   return (
     <div className="animate-fade-in">
-
-      {/* 총점 */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 16 }}>
-        <div className="px-score" style={{ borderColor: scoreColor(a.score), color: scoreColor(a.score), boxShadow: `3px 3px 0 ${scoreColor(a.score)}44` }}>
-          {a.score}
-        </div>
-        <div>
-          <StarRating score={a.score} />
-          <div className="pixel-font" style={{ fontSize: 6.5, color: 'var(--dim-star)', marginTop: 6 }}>총점 / 100</div>
-        </div>
-        <div style={{ marginLeft: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
-          <Speaker id="muk" emotion={scoreEmotion.emotion} size={44} />
-          <span style={{ fontSize: 11, color: 'var(--dim-star)', fontWeight: 600 }}>{scoreEmotion.message}</span>
-        </div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
+        <span className="t-read" style={{ fontSize: 26 }}>{a.score}<span className="g-dim" style={{ fontSize: 13, fontFamily: 'var(--font-ui)' }}> / 100</span></span>
+        <span className="g-dim" style={{ fontSize: 12 }}>{bd}</span>
       </div>
-
-      {/* 강점 / 약점 */}
-      <div style={{ display: 'flex', gap: 12, marginBottom: 14, flexWrap: 'wrap' }}>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div className="pixel-font" style={{ fontSize: 6.5, color: 'var(--good-border)', marginBottom: 6 }}>✦ 잘 된 부분</div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            {(a.strengths || []).map(s => <span key={s} className="px-tag-good" style={{ display: 'block' }}>{s}</span>)}
-          </div>
-        </div>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div className="pixel-font" style={{ fontSize: 6.5, color: 'var(--bad-border)', marginBottom: 6 }}>✦ 개선 필요</div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            {(a.weaknesses || []).map(w => <span key={w} className="px-tag-weak" style={{ display: 'block' }}>{w}</span>)}
-          </div>
-        </div>
-      </div>
-
-      {/* 코치 코멘트 */}
-      {(a.improvement_suggestions || []).length > 0 && (
-        <div style={{ marginBottom: 14 }}>
-          <div className="pixel-font" style={{ fontSize: 6.5, color: 'var(--accent)', marginBottom: 8 }}>✦ 코치 코멘트</div>
-          {a.improvement_suggestions.map((s, i) => (
-            <div key={i} style={{
-              fontSize: 12, color: 'var(--text)', lineHeight: 1.9,
-              marginBottom: 8, padding: '10px 14px',
-              background: 'var(--accent-dim)',
-              borderLeft: '3px solid var(--accent)',
-              borderRadius: '0 4px 4px 0',
-            }}>
-              <span className="pixel-font" style={{ fontSize: 6, color: 'var(--accent)', marginRight: 6 }}>{i + 1}.</span>
-              {s}
-            </div>
-          ))}
+      {(a.strengths || []).length > 0 && (
+        <div style={{ marginTop: 16, fontSize: 14, lineHeight: 1.75 }}>
+          <div className="g-dim" style={{ fontSize: 12, marginBottom: 2 }}>잘된 점</div>
+          {a.strengths.map(s => <div key={s}>{s}</div>)}
         </div>
       )}
-
-      {/* 개선 예시 */}
-      {(a.improvement_examples || []).length > 0 && (
-        <div style={{ marginBottom: 14 }}>
-          <div className="pixel-font" style={{ fontSize: 6.5, color: 'var(--moon)', marginBottom: 8 }}>✦ 이렇게 써보세요</div>
-          {a.improvement_examples.map((ex, i) => {
-            const arrow = ex.indexOf('→');
-            const before = arrow !== -1 ? ex.slice(0, arrow).trim() : ex;
-            const after  = arrow !== -1 ? ex.slice(arrow + 1).trim() : '';
-            return (
-              <div key={i} style={{
-                marginBottom: 8, padding: '10px 14px',
-                background: 'var(--moon-dim)',
-                borderLeft: '3px solid var(--moon)',
-                borderRadius: '0 6px 6px 0',
-              }}>
-                {after ? (
-                  <>
-                    <div style={{ fontSize: 12, color: 'var(--dim-star)', textDecoration: 'line-through', marginBottom: 5, lineHeight: 1.7 }}>{before}</div>
-                    <div style={{ fontSize: 13, color: 'var(--moon)', lineHeight: 1.8, fontWeight: 500 }}>→ {after}</div>
-                  </>
-                ) : (
-                  <div style={{ fontSize: 13, color: 'var(--text)', lineHeight: 1.8 }}>{ex}</div>
-                )}
-              </div>
-            );
-          })}
+      {(a.weaknesses || []).length > 0 && (
+        <div style={{ marginTop: 12, fontSize: 14, lineHeight: 1.75 }}>
+          <div className="g-dim" style={{ fontSize: 12, marginBottom: 2 }}>다듬을 점</div>
+          {a.weaknesses.map(w => <div key={w}>{w}</div>)}
         </div>
       )}
-
-      {!compact && (
-        <>
-          <div className="px-divider" />
-          {/* Breakdown */}
-          <div style={{ marginBottom: 14 }}>
-            <div className="pixel-font" style={{ fontSize: 7, color: 'var(--dim-star)', marginBottom: 10, letterSpacing: '0.1em' }}>세부 점수 (각 10점)</div>
-            {BREAKDOWN_KEYS.map(k => (
-              <BreakdownBar key={k} label={k} value={a.score_breakdown?.[k] ?? 0} />
-            ))}
-          </div>
-        </>
+      {!compact && (a.improvement_suggestions || []).length > 0 && (
+        <div style={{ marginTop: 12, fontSize: 14, lineHeight: 1.75 }}>
+          <div className="g-dim" style={{ fontSize: 12, marginBottom: 2 }}>해 볼 것</div>
+          {a.improvement_suggestions.map((s, i) => <div key={i} style={{ marginBottom: 4 }}>{s}</div>)}
+        </div>
       )}
+      {(a.improvement_examples || []).map((ex, i) => {
+        const arrow = ex.indexOf('→');
+        const before = arrow !== -1 ? ex.slice(0, arrow).trim() : '';
+        const after = arrow !== -1 ? ex.slice(arrow + 1).trim() : ex;
+        return (
+          <div key={i} style={{ padding: '14px 0 0', marginTop: 14, borderTop: '1px solid var(--rule)' }}>
+            {before && <div className="t-read strike" style={{ fontSize: 15, lineHeight: 1.8 }}>{before}</div>}
+            <div className="t-read fix" style={{ fontSize: 15, lineHeight: 1.8 }}>{after}</div>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -383,13 +229,9 @@ function WritingPageInner() {
     window.dispatchEvent(new CustomEvent('score-updated', { detail: { score } }));
   }, []);
 
-  function applyJourneyUpdate(db: ReturnType<typeof loadDB>) {
-    updateJourneyOnWrite(db);
-  }
-
   async function handleAnalyze() {
     const s = loadSettings();
-    if (!aiReady(s)) { setErr('설정 탭에서 API 키를 먼저 입력해주세요.'); return; }
+    if (!aiReady(s)) { setErr('설정에서 AI 연결을 먼저 확인해 주세요.'); return; }
     if (!text.trim()) { setErr('글을 작성해주세요.'); return; }
     setLoading(true); setErr(''); setResult(null); setStreamLen(0);
     try {
@@ -404,7 +246,6 @@ function WritingPageInner() {
       db.writings.push({ id: newId, date, type, topic, text, status: '분석완료', analysis: res, createdAt: new Date().toISOString() });
       mergeExpressions(db, res.expressions || []);
       mergeWeaknesses(db, res.weaknesses || []);
-      applyJourneyUpdate(db);
       saveDB(db);
       setAnalyzedText(text); setAnalyzedType(type); setAnalyzedTopic(topic);
       setCurrentEntryId(newId);
@@ -419,7 +260,7 @@ function WritingPageInner() {
 
   async function handleAppeal(resultToAppeal: WritingAnalysis, entryId?: number) {
     const s = loadSettings();
-    if (!aiReady(s)) { setErr('설정 탭에서 API 키를 먼저 입력해주세요.'); return; }
+    if (!aiReady(s)) { setErr('설정에서 AI 연결을 먼저 확인해 주세요.'); return; }
     if (!appealText.trim()) { setErr('이의 신청 내용을 입력해주세요.'); return; }
     setAppealLoading(true); setErr(''); setAppealResult(null); setAppealStreamLen(0);
     try {
@@ -437,7 +278,6 @@ function WritingPageInner() {
     if (!text.trim()) { setErr('글을 작성해주세요.'); return; }
     const db = loadDB();
     db.writings.push({ id: Date.now(), date, type, topic, text, status: '미분석', createdAt: new Date().toISOString() });
-    applyJourneyUpdate(db);
     saveDB(db);
     setText(''); setTopic('');
     try { localStorage.removeItem(DRAFT_KEY); } catch {}
@@ -446,7 +286,7 @@ function WritingPageInner() {
 
   async function handleAnalyzeEntry(entry: WritingEntry) {
     const s = loadSettings();
-    if (!aiReady(s)) { setErr('설정 탭에서 API 키를 먼저 입력해주세요.'); return; }
+    if (!aiReady(s)) { setErr('설정에서 AI 연결을 먼저 확인해 주세요.'); return; }
     setAnalyzingId(entry.id); setErr('');
     try {
       const res = await analyzeWriting(s, entry.type, entry.topic, entry.text);
@@ -470,7 +310,7 @@ function WritingPageInner() {
     analysis: WritingAnalysis, key: string, entryId: number | null,
   ) {
     const s = loadSettings();
-    if (!aiReady(s)) { setErr('설정 탭에서 API 키를 먼저 입력해주세요.'); return; }
+    if (!aiReady(s)) { setErr('설정에서 AI 연결을 먼저 확인해 주세요.'); return; }
     setProofreadLoading(true); setProofreadResult(null); setProofreadStreamLen(0);
     setProofreadForKey(key); setProofreadTab('corrected');
     try {
@@ -494,7 +334,7 @@ function WritingPageInner() {
   }
 
   async function handleDelete(id: number) {
-    if (!await confirmDialog('이 글을 삭제할까요?', { danger: true, confirmLabel: '삭제' })) return;
+    if (!await confirmDialog('이 글을 지울까요?', { danger: true, confirmLabel: '지우기' })) return;
     const db = loadDB();
     db.writings = db.writings.filter(w => w.id !== id);
     db._deletedIds = [...(db._deletedIds ?? []), id];
@@ -503,324 +343,199 @@ function WritingPageInner() {
     requestSync(300);
   }
 
+  const persistedProof = history.find(h => h.id === currentEntryId)?.proofread ?? null;
+  const curProof = (proofreadForKey === 'current' ? proofreadResult : null) ?? persistedProof;
+  const showSheet = !!result && !loading && !text.trim();
+
   return (
-    <div>
-      <div className="px-sec-title" style={{ marginBottom: 12 }}>✎ 글방</div>
-      <div className="g-panel" style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 18 }}>
-        <span style={{ fontSize: 13, flex: '1 1 240px' }}>자유롭게 쓰고 분석·첨삭을 받는 곳일세. 실력은 <b>수련</b>에서 기르고, 여기선 마음껏 쓰게.</span>
-        <Link href="/practice" className="g-btn sm primary">오늘의 수련 →</Link>
-        <Link href="/writing/book" className="g-btn sm">📖 나의 문집</Link>
-      </div>
+    <div className="page">
+      <header className="page-head">
+        <h1>글</h1>
+        <div style={{ display: 'flex', gap: 20, alignItems: 'center' }}>
+          <Link href="/writing/book" className="g-dim" style={{ fontSize: 13, padding: '8px 0' }}>나의 문집</Link>
+        </div>
+      </header>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 18, alignItems: 'start' }} className="grid-2">
+      <div className="cols">
+        {/* 쓰는 면 */}
+        <section className="col-main">
+          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center', marginBottom: 12 }}>
+            <input className="px-input" aria-label="제목" placeholder="제목" value={topic} onChange={e => setTopic(e.target.value)}
+              style={{ flex: '1 1 240px', margin: 0, border: 'none', borderBottom: '1px solid var(--rule)', background: 'transparent', padding: '8px 0', fontFamily: 'var(--font-read)', fontSize: 20 }} />
+            <select className="px-select" aria-label="갈래" value={type} onChange={e => setType(e.target.value as WriteType)}
+              style={{ width: 'auto', margin: 0, border: 'none', background: 'transparent', color: 'var(--ink-3)', fontSize: 13 }}>
+              {TYPES.map(t => <option key={t}>{t}</option>)}
+            </select>
+            <input className="px-input" type="date" aria-label="날짜" value={date} onChange={e => setDate(e.target.value)}
+              style={{ width: 'auto', margin: 0, border: 'none', background: 'transparent', color: 'var(--ink-3)', fontSize: 13 }} />
+          </div>
 
-        {/* 입력 패널 */}
-        <div className="px-card">
-          <div className="pixel-font" style={{ fontSize: 7, color: 'var(--dim-star)', marginBottom: 14 }}>✦ 새 글 작성</div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 12 }}>
-            <div>
-              <label className="px-label">날짜</label>
-              <input className="px-input" type="date" value={date} onChange={e => setDate(e.target.value)} />
-            </div>
-            <div>
-              <label className="px-label">유형</label>
-              <select className="px-select" value={type} onChange={e => setType(e.target.value as WriteType)}>
-                {TYPES.map(t => <option key={t}>{t}</option>)}
-              </select>
-              <div style={{ fontSize: 11, color: 'var(--accent)', marginTop: 5, fontFamily: 'Pretendard, sans-serif' }}>
-                {TYPE_GOALS[type]}
-              </div>
-            </div>
-          </div>
-          <div style={{ marginBottom: 12 }}>
-            <label className="px-label">주제</label>
-            <input className="px-input" placeholder="핵심 주제를 입력해주세요" value={topic} onChange={e => setTopic(e.target.value)} />
-          </div>
-          <div style={{ marginBottom: 12 }}>
-            <label className="px-label">본문</label>
-            <textarea
-              className="px-textarea" rows={12}
-              placeholder={"별처럼 흩어진 문장들을\n이곳에 모아주세요..."}
-              value={text} onChange={e => setText(e.target.value)}
-            />
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <button className="px-btn px-btn-accent" onClick={handleAnalyze} disabled={loading}>
-              {loading ? (streamLen > 0 ? `★ ${streamLen}자 수신 중...` : '★ 연결 중...') : '✦ AI 분석'}
-            </button>
-            <button className="px-btn-ghost" onClick={handleSaveOnly} disabled={loading}>저장만</button>
-            <span style={{ marginLeft: 'auto', fontFamily: 'Pretendard, sans-serif', fontSize: 12, fontWeight: 500, color: 'var(--dim-star)' }}>
-              {text.length.toLocaleString()}자
+          {showSheet ? (
+            <>
+              <Manuscript text={analyzedText} marks={marksOf(result, curProof)} />
+              <div className="g-dim" style={{ fontSize: 12, marginTop: 8 }}>붉은 밑줄은 첨삭에서 짚은 곳이에요.</div>
+            </>
+          ) : (
+            <textarea className="manuscript" aria-label="본문" placeholder="여기에 쓰세요. 다 쓰면 첨삭을 받아 보세요."
+              value={text} onChange={e => setText(e.target.value)} />
+          )}
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 20, marginTop: 12, flexWrap: 'wrap' }}>
+            <span className="g-dim" style={{ fontSize: 13 }}>
+              {showSheet ? `${analyzedText.length.toLocaleString()}자` : `${text.length.toLocaleString()}자 · ${TYPE_GOALS[type]}`}
+            </span>
+            <span style={{ marginLeft: 'auto', display: 'flex', gap: 20 }}>
+              {showSheet ? (
+                <button className="link-btn" onClick={() => { setText(analyzedText); setResult(null); }}>고쳐 쓰기</button>
+              ) : (
+                <>
+                  <button className="link-btn quiet" onClick={handleSaveOnly} disabled={loading || !text.trim()}>저장만</button>
+                  <button className="link-btn" onClick={handleAnalyze} disabled={loading || !text.trim()}>{loading ? '읽는 중…' : '평가 받기'}</button>
+                </>
+              )}
             </span>
           </div>
-          {err && (
-            <div style={{ marginTop: 10, fontSize: 11, color: 'var(--bad)', padding: '8px 12px', borderLeft: '2px solid var(--bad-border)', background: 'var(--bad-dim)' }}>
-              {err}
-            </div>
-          )}
-        </div>
+          {err && <div style={{ marginTop: 10, fontSize: 13, color: 'var(--red)' }}>{err}</div>}
+        </section>
 
-        {/* 분석 결과 */}
-        <div className="px-card" style={{ minHeight: loading || !result ? 340 : 'auto' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: analysisOpen ? 14 : 0 }}>
-            <div className="pixel-font" style={{ fontSize: 7, color: 'var(--dim-star)' }}>✦ 분석 결과</div>
-            {(result || loading) && (
-              <button onClick={() => setAnalysisOpen(v => !v)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--card-border)', fontSize: 11, lineHeight: 1, padding: '2px 4px' }}>
-                {analysisOpen ? '▲ 접기' : '▼ 펼치기'}
-              </button>
-            )}
-          </div>
-
-          {analysisOpen && loading && <StarLoader streamLen={streamLen} />}
-
-          {analysisOpen && !loading && !result && (
-            <div className="px-empty">
-              <div className="px-empty-icon">✦</div>
-              <p className="px-empty-text">글을 작성하고<br />AI 분석 버튼을 눌러주세요</p>
-            </div>
+        {/* 여백: 평가·첨삭 */}
+        <aside className="col-side" aria-label="평가와 첨삭" style={{ gap: 28 }}>
+          {loading && <Loading streamLen={streamLen} />}
+          {!loading && !result && (
+            <p className="g-dim t-read" style={{ fontSize: 15, lineHeight: 1.9, margin: '6px 0 0' }}>
+              다 쓴 글을 보내면 이 여백에 평가와 첨삭이 붉은 글씨로 달려요.
+            </p>
           )}
 
-          {analysisOpen && result && <AnalysisDetail a={result} />}
-
-          {/* 이의 제기 */}
           {result && !loading && (
-            <div style={{ marginTop: 16, borderTop: '1px solid var(--card-border)', paddingTop: 14 }}>
-              {!appealOpen && !appealResult && (
-                <button
-                  className="px-btn-ghost"
-                  style={{ fontSize: 12 }}
-                  onClick={() => { setAppealOpen(true); setAppealResult(null); }}
-                >
-                  ✉ 이의 제기하기
-                </button>
-              )}
+            <section>
+              <h2 className="g-h">평가</h2>
+              <AnalysisDetail a={result} compact={!analysisOpen} />
+              <button className="link-btn quiet" onClick={() => setAnalysisOpen(v => !v)}>{analysisOpen ? '짧게 보기' : '자세히 보기'}</button>
+            </section>
+          )}
 
+          {result && !loading && (
+            <section>
+              <h2 className="g-h">첨삭</h2>
+              {!(proofreadForKey === 'current' && proofreadLoading) && !curProof ? (
+                <button className="link-btn" disabled={proofreadLoading}
+                  onClick={() => handleProofread(analyzedText, analyzedType, analyzedTopic, result, 'current', currentEntryId)}>첨삭 받기</button>
+              ) : (
+                <ProofreadPanel result={curProof} loading={proofreadForKey === 'current' && proofreadLoading} streamLen={proofreadStreamLen}
+                  tab={proofreadTab} onTabChange={setProofreadTab} originalText={analyzedText}
+                  onReanalyze={() => handleProofread(analyzedText, analyzedType, analyzedTopic, result, 'current', currentEntryId)} />
+              )}
+            </section>
+          )}
+
+          {result && !loading && (
+            <section>
+              {!appealOpen && !appealResult && (
+                <button className="link-btn quiet" onClick={() => { setAppealOpen(true); setAppealResult(null); }}>평가에 다른 의견 남기기</button>
+              )}
               {appealOpen && !appealResult && (
                 <div>
-                  <div className="pixel-font" style={{ fontSize: 6.5, color: 'var(--moon)', marginBottom: 8 }}>✦ 이의 신청서</div>
-                  <div style={{ fontSize: 12, color: 'var(--dim-star)', marginBottom: 8, lineHeight: 1.7, fontFamily: 'Pretendard, sans-serif' }}>
-                    글의 배경·의도·장르 특성 등 평가에 반영되지 않았다고 생각하는 근거를 구체적으로 설명해주세요. 감정적 호소나 근거 없는 요청은 기각됩니다.
-                  </div>
-                  <textarea
-                    className="px-textarea" rows={5}
-                    placeholder="예) 이 글은 일부러 단문 위주로 구성해 긴장감을 표현했습니다. 구체성 항목에서 감점된 부분은 의도적 여백이었고..."
-                    value={appealText}
-                    onChange={e => setAppealText(e.target.value)}
-                    style={{ minHeight: 100, marginBottom: 10 }}
-                  />
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    <button
-                      className="px-btn px-btn-accent"
-                      onClick={() => handleAppeal(result)}
-                      disabled={appealLoading}
-                      style={{ fontSize: 13 }}
-                    >
-                      {appealLoading
-                        ? (appealStreamLen > 0 ? `★ ${appealStreamLen}자 수신 중...` : '★ 심사 중...')
-                        : '✦ 이의 제기 제출'}
+                  <h2 className="g-h">다른 의견</h2>
+                  <p className="g-dim" style={{ fontSize: 13, margin: '0 0 8px', lineHeight: 1.7 }}>평가에서 놓친 의도나 맥락을 구체적으로 적어 주세요.</p>
+                  <textarea className="px-textarea" rows={4} value={appealText} onChange={e => setAppealText(e.target.value)}
+                    placeholder="예) 긴장감을 주려고 일부러 짧은 문장만 썼어요." style={{ minHeight: 96 }} />
+                  <div style={{ display: 'flex', gap: 20 }}>
+                    <button className="link-btn" onClick={() => handleAppeal(result)} disabled={appealLoading || !appealText.trim()}>
+                      {appealLoading ? `다시 읽는 중…${appealStreamLen ? ` ${appealStreamLen}자` : ''}` : '보내기'}
                     </button>
-                    <button className="px-btn-ghost" style={{ fontSize: 13 }} onClick={() => { setAppealOpen(false); setAppealText(''); }}>취소</button>
+                    <button className="link-btn quiet" onClick={() => { setAppealOpen(false); setAppealText(''); }}>취소</button>
                   </div>
                 </div>
               )}
-
               {appealResult && (
-                <AppealResultView
-                  appeal={appealResult}
-                  originalScore={result.score}
-                  onReset={() => { setAppealResult(null); setAppealOpen(false); setAppealText(''); }}
-                />
+                <AppealResultView appeal={appealResult} originalScore={result.score}
+                  onReset={() => { setAppealResult(null); setAppealOpen(false); setAppealText(''); }} />
               )}
-            </div>
+            </section>
           )}
-
-          {/* 첨삭 */}
-          {result && !loading && (() => {
-            const persisted = history.find(h => h.id === currentEntryId)?.proofread ?? null;
-            const isThis = proofreadForKey === 'current';
-            const display = (isThis ? proofreadResult : null) ?? persisted;
-            return (
-              <div style={{ marginTop: 14, borderTop: '1px solid var(--card-border)', paddingTop: 14 }}>
-                <div className="pixel-font" style={{ fontSize: 7, color: 'var(--dim-star)', marginBottom: 10 }}>✦ 첨삭</div>
-                {!(isThis && proofreadLoading) && !display ? (
-                  <button
-                    className="px-btn-ghost"
-                    style={{ fontSize: 12 }}
-                    disabled={proofreadLoading}
-                    onClick={() => handleProofread(analyzedText, analyzedType, analyzedTopic, result, 'current', currentEntryId)}
-                  >
-                    ✎ 첨삭 받기
-                  </button>
-                ) : (
-                  <ProofreadPanel
-                    result={display}
-                    loading={isThis && proofreadLoading}
-                    streamLen={proofreadStreamLen}
-                    tab={proofreadTab}
-                    onTabChange={setProofreadTab}
-                    originalText={analyzedText}
-                    onReanalyze={() => handleProofread(analyzedText, analyzedType, analyzedTopic, result, 'current', currentEntryId)}
-                  />
-                )}
-              </div>
-            );
-          })()}
-        </div>
+        </aside>
       </div>
 
-      {/* 기록 목록 */}
+      {/* 지난 글 */}
       {history.length > 0 && (
-        <div style={{ marginTop: 24 }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
-            <div className="px-sec-title" style={{ marginBottom: 0 }}>✦ 작성 기록 ({filteredHistory.length}/{history.length}편)</div>
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              <input
-                className="px-input" placeholder="주제·본문 검색" value={historyQuery}
-                onChange={e => setHistoryQuery(e.target.value)}
-                style={{ fontSize: 12, padding: '6px 10px', width: 160 }}
-              />
-              <select
-                className="px-select" style={{ fontSize: 12, padding: '6px 10px' }}
-                value={historyTypeFilter} onChange={e => setHistoryTypeFilter(e.target.value as WriteType | '')}
-              >
-                <option value="">전체 유형</option>
+        <section style={{ marginTop: 64, maxWidth: 1040 }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, marginBottom: 10 }}>
+            <h2 className="g-h" style={{ margin: 0 }}>지난 글 {filteredHistory.length}편</h2>
+            <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+              <input className="px-input" aria-label="지난 글 찾기" placeholder="찾기" value={historyQuery} onChange={e => setHistoryQuery(e.target.value)}
+                style={{ width: 180, margin: 0, fontSize: 13, padding: '6px 10px' }} />
+              <select className="px-select" aria-label="갈래로 거르기" value={historyTypeFilter} onChange={e => setHistoryTypeFilter(e.target.value as WriteType | '')}
+                style={{ width: 'auto', margin: 0, fontSize: 13, padding: '6px 10px' }}>
+                <option value="">모든 갈래</option>
                 {TYPES.map(t => <option key={t} value={t}>{t}</option>)}
               </select>
             </div>
           </div>
-          {monthGroups.length === 0 && (
-            <p style={{ fontSize: 13, color: 'var(--dim-star)', padding: '12px 0' }}>검색 결과가 없어요.</p>
-          )}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {monthGroups.map(group => {
-              const isOpen = openMonths.has(group.key);
-              return (
-                <div key={group.key}>
-                  <button
-                    onClick={() => toggleMonth(group.key)}
-                    style={{
-                      display: 'flex', alignItems: 'center', gap: 8, width: '100%',
-                      background: 'var(--bg-subtle)', border: '1px solid var(--card-border)',
-                      borderRadius: 10, padding: '10px 14px', cursor: 'pointer',
-                      marginBottom: isOpen ? 8 : 0, fontFamily: 'Pretendard, sans-serif',
-                    }}
-                  >
-                    <span className="pixel-font" style={{ fontSize: 9, color: 'var(--card-border)' }}>{isOpen ? '▾' : '▸'}</span>
-                    <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>📁 {group.label}</span>
-                    <span style={{ fontSize: 12, color: 'var(--dim-star)', marginLeft: 'auto' }}>{group.items.length}개</span>
-                  </button>
-                  {isOpen && (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                      {group.items.map(entry => (
-              <div key={entry.id} id={`entry-${entry.id}`}>
-                <div
-                  className="px-card"
-                  style={{ cursor: 'pointer', padding: '12px 16px' }}
-                  onClick={() => setExpanded(expanded === entry.id ? null : entry.id)}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                    <span className="pixel-font" style={{ fontSize: 6.5, color: 'var(--dim-star)' }}>{entry.date}</span>
-                    <span className="pixel-font" style={{ marginLeft: 'auto', fontSize: 6.5, color: 'var(--card-border)' }}>
-                      {expanded === entry.id ? '▲' : '▼'}
-                    </span>
-                  </div>
-                  <p style={{
-                    fontSize: 13, color: 'var(--text)', lineHeight: 1.6, margin: 0,
-                    overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                  }}>
-                    {entry.topic || entry.text.slice(0, 40)}
-                  </p>
-                </div>
-
-                {expanded === entry.id && (
-                  <div style={{ background: 'var(--bg-subtle)', border: '1px solid var(--card-border)', borderTop: 'none', padding: '16px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 14 }}>
-                      <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-                        <span className="px-badge px-badge-type" style={{ fontSize: 12 }}>{entry.type}</span>
-                        {entry.analysis
-                          ? <span className="px-badge px-badge-accent" style={{ fontSize: 12 }}>{entry.analysis.score}점</span>
-                          : <span className="px-badge px-badge-pending" style={{ fontSize: 12 }}>미분석</span>
-                        }
-                      </div>
-                      <button onClick={e => { e.stopPropagation(); handleDelete(entry.id); }}
-                        style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--bad)', fontSize: 12, opacity: 0.7 }}>✕ 삭제</button>
-                    </div>
-                    <div style={{ marginBottom: 14 }}>
-                      <div className="pixel-font" style={{ fontSize: 6.5, color: 'var(--dim-star)', marginBottom: 8 }}>✦ 원문</div>
-                      <p style={{ fontSize: 13, color: 'var(--text)', lineHeight: 1.9, whiteSpace: 'pre-wrap', padding: '10px 14px', background: 'var(--bg-subtle)', borderLeft: '2px solid var(--card-border)', marginBottom: 0 }}>
-                        {entry.text}
-                      </p>
-                    </div>
-
-                    {!entry.analysis && (
-                      <div style={{ marginBottom: 14 }}>
-                        <button
-                          className="px-btn px-btn-accent"
-                          onClick={() => handleAnalyzeEntry(entry)}
-                          disabled={analyzingId !== null}
-                          style={{ fontSize: 14 }}
-                        >
-                          {analyzingId === entry.id ? '★ 분석 중...' : '✦ 지금 AI 분석하기'}
-                        </button>
-                        {analyzingId === entry.id && (
-                          <span style={{ marginLeft: 12, fontSize: 12, color: 'var(--dim-star)' }}>잠시만 기다려주세요...</span>
-                        )}
+          {monthGroups.length === 0 && <p className="g-dim" style={{ fontSize: 14 }}>찾는 글이 없어요.</p>}
+          {monthGroups.map(group => {
+            const isOpen = openMonths.has(group.key);
+            return (
+              <div key={group.key}>
+                <button onClick={() => toggleMonth(group.key)} aria-expanded={isOpen}
+                  style={{ display: 'flex', width: '100%', gap: 8, padding: '14px 0', background: 'none', border: 'none', borderBottom: '1px solid var(--rule)', cursor: 'pointer', font: '500 14px var(--font-ui)', color: 'var(--ink)' }}>
+                  {group.label}<span className="g-dim" style={{ marginLeft: 'auto', fontWeight: 400, fontSize: 13 }}>{group.items.length}편 {isOpen ? '접기' : '펼치기'}</span>
+                </button>
+                {isOpen && group.items.map(entry => (
+                  <div key={entry.id} id={`entry-${entry.id}`}>
+                    <button onClick={() => setExpanded(expanded === entry.id ? null : entry.id)} aria-expanded={expanded === entry.id}
+                      className="row-link" style={{ width: '100%', background: 'none', border: 'none', borderBottom: '1px solid var(--rule-2)', cursor: 'pointer', textAlign: 'left' }}>
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{entry.topic || entry.text.slice(0, 40)}</span>
+                      <small>{entry.type} · {entry.analysis ? `${entry.analysis.score}점` : '평가 전'} · {entry.date.slice(5).replace('-', '.')}</small>
+                    </button>
+                    {expanded === entry.id && (
+                      <div className="cols" style={{ padding: '24px 0 36px', gap: 40 }}>
+                        <div className="col-main">
+                          <Manuscript text={entry.text} marks={marksOf(entry.analysis ?? null, entry.proofread ?? null)} minRows={4} />
+                          <div style={{ display: 'flex', gap: 20, marginTop: 10 }}>
+                            <button className="link-btn quiet" onClick={() => { setText(entry.text); setTopic(entry.topic ?? ''); setType(entry.type as WriteType); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>이 글로 다시 쓰기</button>
+                            <button className="link-btn quiet" style={{ color: 'var(--red)' }} onClick={() => handleDelete(entry.id)}>지우기</button>
+                          </div>
+                        </div>
+                        <div className="col-side" style={{ gap: 24 }}>
+                          {!entry.analysis ? (
+                            <button className="link-btn" onClick={() => handleAnalyzeEntry(entry)} disabled={analyzingId !== null}>
+                              {analyzingId === entry.id ? '읽는 중…' : '평가 받기'}
+                            </button>
+                          ) : (() => {
+                            const isThis = proofreadForKey === String(entry.id);
+                            const display = (isThis ? proofreadResult : null) ?? entry.proofread ?? null;
+                            return (
+                              <>
+                                <section><h2 className="g-h">평가</h2><AnalysisDetail a={entry.analysis} /></section>
+                                <section>
+                                  <h2 className="g-h">첨삭</h2>
+                                  {!(isThis && proofreadLoading) && !display ? (
+                                    <button className="link-btn" disabled={proofreadLoading}
+                                      onClick={() => handleProofread(entry.text, entry.type as WriteType, entry.topic ?? '', entry.analysis!, String(entry.id), entry.id)}>첨삭 받기</button>
+                                  ) : (
+                                    <ProofreadPanel result={display} loading={isThis && proofreadLoading} streamLen={proofreadStreamLen}
+                                      tab={proofreadTab} onTabChange={setProofreadTab} originalText={entry.text}
+                                      onReanalyze={() => handleProofread(entry.text, entry.type as WriteType, entry.topic ?? '', entry.analysis!, String(entry.id), entry.id)} />
+                                  )}
+                                </section>
+                              </>
+                            );
+                          })()}
+                        </div>
                       </div>
                     )}
-
-                    {entry.analysis && (() => {
-                      const isThis = proofreadForKey === String(entry.id);
-                      const display = (isThis ? proofreadResult : null) ?? entry.proofread ?? null;
-                      return (
-                        <>
-                          <div className="px-divider" />
-                          <AnalysisDetail a={entry.analysis} compact={false} />
-                          <div style={{ marginTop: 14, borderTop: '1px solid var(--card-border)', paddingTop: 14 }}>
-                            <div className="pixel-font" style={{ fontSize: 7, color: 'var(--dim-star)', marginBottom: 10 }}>✦ 첨삭</div>
-                            {!(isThis && proofreadLoading) && !display ? (
-                              <button
-                                className="px-btn-ghost"
-                                style={{ fontSize: 12 }}
-                                disabled={proofreadLoading}
-                                onClick={e => {
-                                  e.stopPropagation();
-                                  handleProofread(entry.text, entry.type as WriteType, entry.topic ?? '', entry.analysis!, String(entry.id), entry.id);
-                                }}
-                              >
-                                ✎ 첨삭 받기
-                              </button>
-                            ) : (
-                              <div onClick={e => e.stopPropagation()}>
-                                <ProofreadPanel
-                                  result={display}
-                                  loading={isThis && proofreadLoading}
-                                  streamLen={proofreadStreamLen}
-                                  tab={proofreadTab}
-                                  onTabChange={setProofreadTab}
-                                  originalText={entry.text}
-                                  onReanalyze={() => handleProofread(entry.text, entry.type as WriteType, entry.topic ?? '', entry.analysis!, String(entry.id), entry.id)}
-                                />
-                              </div>
-                            )}
-                          </div>
-                        </>
-                      );
-                    })()}
                   </div>
-                )}
+                ))}
               </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
+            );
+          })}
+        </section>
       )}
     </div>
   );
 }
+
 
 export default function WritingPage() {
   return (

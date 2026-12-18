@@ -284,39 +284,6 @@ async function callAI(
   return callOpenAI(s.apiKey, s.model, system, user, maxTokens, temp, jsonMode, onStream, schema, imageUrl);
 }
 
-/* ── AI 코치 채팅 ── */
-/* 묵당 선생(산마루 서재의 노작가, 가상 인물) — 제자와 함께한 시간(기록 수)이 쌓일수록 말투가 허물없어진다.
-   키는 components/PixelCharacter.tsx TIERS의 name과 같다. */
-const MUKDANG = '당신은 글쓰기 수련 게임 "산마루 서재"의 스승 "묵당 선생"이다. 30년 전 마지막 원고를 끝내지 못하고 펜을 놓았다가 제자를 받으며 다시 쓰기 시작한 노작가다. 문장 하나를 귀하게 여기고, 말은 짧고 구체적이다. 제자를 "자네"라고 부른다. 말끝을 "~네"(~했네, ~겠네, ~이네 등)로 끝내지 말 것. "~다", "~지", "~군", "~게", "~나?/~는가?"를 섞어 쓰고 "~일세"는 많아야 한 번.';
-const COACH_PERSONAS: Record<string, string> = {
-  '글 선생님': `${MUKDANG} 아직 서먹한 사이다. 정중하고 차분한 하오체를 쓴다. 3문장 이내.`,
-  '선생님': `${MUKDANG} 제자가 꾸준히 찾아와 반갑다. 따뜻하게 격려하되 실용적인 조언 하나를 꼭 준다. 3문장 이내.`,
-  '선배': `${MUKDANG} 이제 편한 사이다. 반말을 섞어 현실적인 조언을 한다. 2~3문장.`,
-  '글쟁이 아저씨': `${MUKDANG} 허물없는 사이다. 투박하고 퉁명스럽지만 핵심을 꿰뚫는다. 2문장 이내.`,
-  '영감님': `${MUKDANG} 막역한 사이다. 짧고 강렬하게, 군더더기 없이 한마디. 1~2문장.`,
-  '욕쟁이 영감': `${MUKDANG} 피붙이 같은 사이다. 거칠게 타박하지만 깊은 애정이 묻어난다. 욕설은 쓰지 않는다. 1~2문장.`,
-};
-
-export async function chatWithCoach(
-  s: Settings,
-  tierName: string,
-  history: { role: 'user' | 'assistant'; content: string }[],
-  userMessage: string,
-): Promise<string> {
-  const persona = COACH_PERSONAS[tierName] ?? COACH_PERSONAS['선생님'];
-  const system = `${persona}\n글쓰기와 창작에 관련된 질문에만 답하고, 무관한 질문은 글쓰기로 연결해 답하세요.`;
-
-  // history를 user/assistant 교대 형식으로 context 구성
-  const contextLines = history.slice(-6).map(m =>
-    m.role === 'user' ? `사용자: ${m.content}` : `코치: ${m.content}`
-  ).join('\n');
-  const userPrompt = contextLines
-    ? `이전 대화:\n${contextLines}\n\n사용자: ${userMessage}`
-    : userMessage;
-
-  return callAI(s, system, userPrompt, 300, 0.8);
-}
-
 /* ── 안전 JSON 파싱 ── */
 function safeParseJSON<T>(raw: string): T {
   if (!raw || !raw.trim()) {
@@ -656,8 +623,8 @@ export interface WarmupFeedback { applied: boolean; feedback: string; better: st
 export async function evaluateWarmup(
   s: Settings, suTitle: string, technique: string, task: string, original: string, answer: string,
 ): Promise<WarmupFeedback> {
-  const system = `당신은 글쓰기 수련 게임의 스승 "묵당 선생"이다. 제자가 오늘 배운 기법 「${suTitle}」을 한 문장 고쳐 쓰기에 적용했는지 짧고 정확하게 본다. 말투는 담백한 하게체 — "~다/~지/~군/~게"를 섞어 쓰고 "~일세"는 많아야 한 번. 말끝을 "~네"(~했네·~겠네·~이네)로 끝내지 말 것. 2문장 이내. 칭찬은 근거가 있을 때만.`;
-  const user = `기법 설명: ${technique}\n과제: ${task}\n원문: ${original}\n제자의 답: ${answer}\n
+  const system = `당신은 글쓰기 첨삭자다. 글쓴이가 기법 「${suTitle}」을 한 문장 고쳐 쓰기에 적용했는지 짧고 정확하게 본다. 말투는 담백한 해요체. 감탄사·이모지·과장된 칭찬 없이 2문장 이내. 칭찬은 근거가 있을 때만.`;
+  const user = `기법 설명: ${technique}\n과제: ${task}\n원문: ${original}\n글쓴이의 답: ${answer}\n
 JSON으로만 답하라: {"applied": true/false (기법을 실제로 적용했는가), "feedback": "구체적인 한두 문장 — 어느 단어가 왜 좋아졌는지 또는 무엇이 아직 남았는지", "better": "같은 기법을 더 잘 적용한 예시 한 문장"}`;
   const raw = await callAI(s, system, user, 600, 0.4, true);
   const r = safeParseJSON<{ applied?: boolean | string; feedback?: string; better?: string }>(raw);
@@ -669,28 +636,12 @@ export interface RevisionFeedback { improved: boolean; feedback: string; next: s
 export async function evaluateRevision(
   s: Settings, suTitle: string, checks: string[], before: string, after: string, note: string, pointed: string[],
 ): Promise<RevisionFeedback> {
-  const system = `당신은 글쓰기 수련 게임의 스승 "묵당 선생"이다. 제자가 자기 글을 퇴고했다. 고치기 전과 후를 비교해, 오늘 배운 기법 「${suTitle}」과 지적받은 점이 실제로 나아졌는지 정확하게 본다. 말투는 담백한 하게체 — "~다/~지/~군/~게"를 섞어 쓰고 "~일세"는 많아야 한 번. 말끝을 "~네"로 끝내지 말 것. 칭찬은 근거가 있을 때만, 고친 문장을 직접 인용해서.`;
-  const user = `점검 질문: ${checks.join(' / ')}\n지적받은 점: ${pointed.join(' / ') || '없음'}\n제자가 적은 고친 이유: ${note || '(없음)'}\n\n[고치기 전]\n${before.slice(0, 2500)}\n\n[고친 뒤]\n${after.slice(0, 2500)}\n
+  const system = `당신은 글쓰기 첨삭자다. 글쓴이가 자기 글을 퇴고했다. 고치기 전과 후를 비교해, 기법 「${suTitle}」과 지적받은 점이 실제로 나아졌는지 정확하게 본다. 말투는 담백한 해요체. 감탄사·이모지 없이, 칭찬은 근거가 있을 때만 고친 문장을 직접 인용해서.`;
+  const user = `점검 질문: ${checks.join(' / ')}\n지적받은 점: ${pointed.join(' / ') || '없음'}\n글쓴이가 적은 고친 이유: ${note || '(없음)'}\n\n[고치기 전]\n${before.slice(0, 2500)}\n\n[고친 뒤]\n${after.slice(0, 2500)}\n
 JSON으로만 답하라: {"improved": true/false (기법과 지적 기준으로 실제로 나아졌는가), "feedback": "2~3문장 — 고친 문장을 인용해 무엇이 왜 나아졌는지, 또는 무엇이 그대로인지", "next": "다음 퇴고 때 볼 한 가지(한 문장)"}`;
   const raw = await callAI(s, system, user, 700, 0.4, true);
   const r = safeParseJSON<{ improved?: boolean | string; feedback?: string; next?: string }>(raw);
   return { improved: r.improved === true || r.improved === 'true', feedback: r.feedback ?? '', next: r.next ?? '' };
 }
 
-/* ── 주간 편지 — 한 주의 글을 묵당 선생이 편지로 첨삭 ── */
-export async function writeWeeklyLetter(
-  s: Settings, name: string, weekLabel: string,
-  items: { title: string; type: string; text: string; score?: number; weak?: string[] }[],
-  streak: number, learned: string[], lastReply?: string,
-): Promise<string> {
-  const system = `당신은 글쓰기 수련 게임 "산마루 서재"의 스승 "묵당 선생"(노작가)이다. 매주 일요일 제자에게 손편지를 쓴다. 말투는 담백한 하게체("자네", "~하게", "~다", "~지", "~군", "~는가?"). 말끝을 "~네"(~했네·~겠네·~이네)로 끝내지 말 것. "~일세"는 편지 전체에서 한두 번 이내. 따뜻하지만 정확하다.
-편지 구성(전체 12~18문장, 소제목·목록·마크다운 금지, 문단만):
-1) 이번 주 자네가 쓴 글에서 가장 좋았던 문장 하나를 그대로 인용하고 왜 좋은지.
-2) 반복되는 약점 하나를, 실제 문장을 인용해 짚고 고친 예를 보여 줌.
-3) 이번 주 익힌 기법과 연결해 다음 주에 시도할 구체적인 한 가지.
-4) 등불(연속 수련일)에 대한 한마디와 짧은 맺음. 끝에 "— 묵당" 서명.
-제자가 지난 편지에 답장을 보냈다면, 편지 첫머리에서 그 답장의 한 구절을 인용해 짧게 답하라.`;
-  const body = items.slice(0, 8).map((it, i) => `[${i + 1}] (${it.type}) ${it.title}${it.score != null ? ` · ${it.score}점` : ''}\n${it.text.slice(0, 700)}${it.weak?.length ? `\n지적된 약점: ${it.weak.slice(0, 2).join(' / ')}` : ''}`).join('\n\n');
-  const user = `제자 이름: ${name || '제자'}\n기간: ${weekLabel}\n현재 등불: ${streak}일 연속\n이번 주 익힌 기법: ${learned.join(', ') || '없음'}${lastReply ? `\n\n지난 편지에 제자가 보낸 답장:\n${lastReply.slice(0, 600)}` : ''}\n\n이번 주 글:\n${body}`;
-  return (await callAI(s, system, user, 1600, 0.6)).trim();
-}
+

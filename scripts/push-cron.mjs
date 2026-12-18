@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /* ═══════════════════════════════════════════════════════════════
-   묵당의 저녁 종 — 매시 정각 Cloud Run Job(writecoach-push)으로 돈다.
+   저녁 알림 — 매시 정각 Cloud Run Job(writecoach-push)으로 돈다.
      node scripts/push-cron.mjs [--dry-run] [--force-hour=N | --force-hour N]
 
    1) gs://$SYNC_BUCKET/push/*.json (사용자별 알림 설정) 을 훑는다.
    2) enabled 이고, hour == 지금 한국 시각(시), lastSentDay != 오늘(KST) 인 사람만.
    3) 그 사람 DB(users/<같은 해시>/db.json.gz)를 열어 오늘(KST) 글·드릴 기록이 있으면 건너뛴다.
-   4) 없으면 푸시 한 통. 연속 수련(어제까지) 2일 이상이면 '등불이 꺼진다' 문구.
+   4) 없으면 푸시 한 통. 문구는 담백한 한 줄.
    5) 404/410 구독은 지우고 lastSentDay=오늘 로 기록 (조건부 쓰기로 웹 요청과 겹쳐도 안전).
 
    이미지(.next/standalone) 안에서 돌므로 Next 가 추적해 넣는 패키지(web-push,
@@ -37,20 +37,12 @@ const isoToKstDay = (s) => { const t = Date.parse(s); return Number.isFinite(t) 
 const prevDay = (day) => new Date(Date.parse(day + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10);
 
 const LINES = [
-  '자네, 오늘 먹은 갈았는가. 한 줄이면 된다.',
-  '해가 졌다. 백지 안개가 서재 문턱까지 왔어.',
-  '잘 쓰려 하지 말게. 오늘은 그저 쓰게.',
-  '붓이 마르면 손도 굳지. 세 문장만 적고 자게.',
-  '오늘 본 것 하나만 적어 보게. 그게 글일세.',
-  '서재 등불을 켜 두었다. 들어오게.',
-  '미루기 요괴가 문밖에서 웃고 있군. 한 줄로 쫓아내게.',
-  '하루 한 장. 그 약속, 아직 유효하다.',
+  '오늘은 아직 쓰지 않았어요. 한 줄이면 충분해요.',
+  '오늘 본 것 하나만 적어 볼까요?',
+  '잘 쓰려 하지 않아도 돼요. 세 문장만.',
+  '원고지가 비어 있어요. 첫 문장만 적어 두세요.',
 ];
-const STREAK_LINES = [
-  '등불이 {n}일째 켜져 있다. 오늘 꺼지게 둘 건가?',
-  '{n}일을 이어 왔군. 오늘 한 줄이면 {m}일일세.',
-  '자네의 {n}일, 여기서 끊기엔 아깝지.',
-];
+const STREAK_LINES = LINES;
 
 function practicedDays(db) {
   const days = new Set();
@@ -131,7 +123,7 @@ async function main() {
       }
       const streak = streakUntilYesterday(days, today);
       const body = pickMessage(streak, today);
-      const payload = JSON.stringify({ title: '산마루 서재', body, url: '/practice', tag: 'writecoach-daily' });
+      const payload = JSON.stringify({ title: '백지첩', body, url: '/', tag: 'writecoach-daily' });
 
       if (DRY) {
         console.log(`[push-cron] ${key.slice(0, 8)}… (dry) 보낼 예정: 기기 ${subs.length}대 · 연속 ${streak}일 · "${body}"`);

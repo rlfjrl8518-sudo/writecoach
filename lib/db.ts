@@ -1,4 +1,4 @@
-import type { GameState, DrillLog } from './game';
+import type { GameState, DrillLog } from './progress';
 export type WriteType = '묘사문' | '설명문' | '감상문' | '의견문' | '기사 리드' | '카피라이팅' | '에세이' | '스토리텔링';
 export type CopyType = '브랜딩형' | '혜택 전달형' | '문제 제기형' | '위험 환기형' | '감성 공감형' | '행동 유도형' | '신뢰 확보형' | '정보 전달형' | '혼합형';
 
@@ -237,7 +237,7 @@ export interface BookNote {
   order?: number;         // manual drag-and-drop order override; falls back to createdAt when absent
 }
 
-/* ── 연속 기록(등불) ── */
+/* ── 연속 기록 (예전 버전 자료 — 지금은 쓰지 않지만 동기화 호환을 위해 남김) ── */
 export interface Journey {
   lastWriteDate: string;
   streak: number;
@@ -267,7 +267,7 @@ export interface DB {
   strengthSynthesis: StrengthSynthesis[];
   strengthSynthesisAt: string;
   journey: Journey;
-  /** 산마루 서재 이야기 진행 상태 (lib/game.ts) */
+  /** 예전 버전의 게임 상태 — 쓰지 않지만 동기화에서 지우지 않도록 남김 */
   game?: GameState;
   /** 글쓰기 도장 훈련 기록 */
   drillLogs?: DrillLog[];

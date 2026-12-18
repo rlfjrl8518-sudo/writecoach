@@ -178,14 +178,13 @@ export default function GuidePage() {
         AI 분석 결과에 나오는 용어들을 설명해요. 항목을 눌러 자세한 내용을 확인하세요.
       </p>
 
-      {/* ── 0. 백지첩 24수 ── */}
-      <Section title="백지첩 24수" sub="이 앱이 가르치는 것과 매일 하는 것">
-        <div style={{ fontSize: 13, color: 'var(--dim-star)', lineHeight: 1.8 }}>
-          <p style={{ margin: '0 0 8px' }}><b style={{ color: 'var(--text)' }}>배우는 것</b> — 노작가 묵당 선생(가상 인물)의 문장 기법 24수. 6장 × 4수로, 장마다 채점 항목 하나를 기른다: 보는 눈(구체성) → 보여주기(표현력) → 동사의 힘(전달력) → 덜어내기(가독성) → 흐름(논리성) → 한 줄(종합).</p>
-          <p style={{ margin: '0 0 8px' }}><b style={{ color: 'var(--text)' }}>매일 하는 것</b> — 오늘의 수련 15~20분: 배우기(진단·원리·3단계 방법·전후 예시) → 고쳐 쓰기(내가 예전에 쓴 글에서 찾은 문장·제시 문장·서고 문장 필사 분석 중 택1) → 한 편 쓰기(점검 질문 세 개를 품고, 오늘의 주제·오늘의 질문·사진 중 택1) → 퇴고(지적받은 곳을 직접 고치고 고친 이유 한 줄 — 교정 노트에 쌓인다). 고쳐 쓰기·한 편·퇴고를 마치면 그 수를 익힌 것이고 백지첩 한 장이 돌아온다.</p>
-          <p style={{ margin: '0 0 8px' }}><b style={{ color: 'var(--text)' }}>시련</b> — 장의 네 수를 익히면 그 장의 약점이 요괴로 나온다. 정해진 주제로 쓴 글의 해당 항목 점수로 판정한다(1회차 항목 6점 · 마지막 장 종합 58점. 채점이 엄격해 5점이 평균이다).</p>
-          <p style={{ margin: '0 0 8px' }}><b style={{ color: 'var(--text)' }}>지표는 둘</b> — 등불(연속 수련일, 끊기면 서재 창밖에 백지 안개)과 백지첩(익힌 수 / 24). 장을 마칠 때마다 칭호와 도포 색이 바뀐다.</p>
-          <p style={{ margin: 0 }}><b style={{ color: 'var(--text)' }}>오래 가는 장치</b> — 매주 묵당 선생의 주간 편지(한 주의 글 첨삭), 매일 알림, 나의 문집(PDF), 24수를 마치면 기준이 오르는 다음 회차.</p>
+      {/* ── 0. 백지첩 ── */}
+      <Section title="백지첩 쓰는 법" sub="쓰고, 평가와 첨삭을 받고, 고쳐 쓴다">
+        <div style={{ fontSize: 14, color: 'var(--ink-2)', lineHeight: 1.85 }}>
+          <p style={{ margin: '0 0 10px' }}><b style={{ color: 'var(--text)' }}>오늘</b> — 그날의 글감이나 질문을 보고 바로 쓰는 곳이에요. 쓰던 글은 자동으로 남아 있다가 글 화면에서 이어 쓸 수 있어요.</p>
+          <p style={{ margin: '0 0 10px' }}><b style={{ color: 'var(--text)' }}>글</b> — 다 쓴 글을 보내면 평가와 첨삭이 오른쪽 여백에 달려요. 첨삭에서 짚은 곳은 원고지에 붉은 밑줄로 표시돼요.</p>
+          <p style={{ margin: '0 0 10px' }}><b style={{ color: 'var(--text)' }}>수업</b> — 글쓰기 기법 24가지(6장 × 4수)를 하나씩 익혀요. 장마다 평가 항목 하나를 집중해서 길러요: 보는 눈(구체성), 보여주기(표현력), 동사의 힘(전달력), 덜어내기(가독성), 흐름(논리성), 한 줄(종합). 한 수는 배우기 → 고쳐 쓰기 → 한 편 쓰기 → 퇴고 순서예요. 퇴고 때 남긴 고친 이유는 교정 노트에 모여요.</p>
+          <p style={{ margin: 0 }}><b style={{ color: 'var(--text)' }}>책 · 기록</b> — 읽은 책과 구절을 모아 두고, 쓴 날은 달력과 월간 리포트로 돌아봐요. 쓴 글은 문집으로 엮어 PDF로 저장할 수 있어요.</p>
         </div>
       </Section>
 
@@ -215,7 +214,7 @@ export default function GuidePage() {
             <span style={{ fontWeight: 700, color: 'var(--good)' }}>75점~</span><span>우수한 글. 전문 작가 수준에 근접</span>
           </div>
           <div style={{ marginTop: 10, fontSize: 12, color: 'var(--dim-star)', lineHeight: 1.7, borderTop: '1px solid var(--card-border)', paddingTop: 8 }}>
-            💡 <strong style={{ color: 'var(--text)' }}>50점이 평균입니다.</strong> 이전 AI 평가 도구와 달리 점수가 후하지 않아요. 60점대도 충분히 잘 쓴 글이에요.
+            <strong style={{ color: 'var(--text)' }}>50점이 평균입니다.</strong> 이전 AI 평가 도구와 달리 점수가 후하지 않아요. 60점대도 충분히 잘 쓴 글이에요.
           </div>
         </div>
 

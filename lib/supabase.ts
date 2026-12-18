@@ -2,7 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import type { User } from '@supabase/supabase-js';
 import type { DB, ExpressionRecord, Journey, Settings } from './db';
 import { DEFAULT_JOURNEY, normalizeDB } from './db';
-import { DEFAULT_GAME, type GameState } from './game';
+import { DEFAULT_GAME, type GameState } from './progress';
 
 export type { User };
 

@@ -2,7 +2,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { loadDB, type DB, type WritingEntry } from '@/lib/db';
-import { getGame } from '@/lib/game';
 
 /* 나의 문집 — 쓴 글을 골라 책으로 엮는다 (무제노트·하루북 참고). 브라우저 인쇄로 PDF 저장. */
 type Filter = 'all' | 'practice' | 'free';
@@ -27,18 +26,17 @@ export default function BookPage() {
 
   if (!db) return null;
   const chosen = list.filter(w => picked.has(w.id));
-  const name = getGame(db).name || '제자';
   const cleanTitle = (w: WritingEntry) => (w.topic || w.type).replace(/^\[[^\]]+\]\s*/, '');
 
   return (
     <div style={{ maxWidth: 760, margin: '0 auto', paddingBottom: 24 }}>
       <div className="no-print">
-        <Link href="/writing" className="g-btn sm">← 글방</Link>
+        <Link href="/writing" className="g-btn sm">← 글</Link>
         <div className="g-panel" style={{ marginTop: 8 }}>
           <div className="g-h">나의 문집 만들기</div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', fontSize: 12 }}>
             <input className="px-input" value={title} onChange={e => setTitle(e.target.value)} style={{ maxWidth: 240, padding: '6px 10px' }} aria-label="문집 제목" />
-            {(['all', 'practice', 'free'] as Filter[]).map(f => <button key={f} className={`g-btn sm ${filter === f ? 'primary' : ''}`} onClick={() => setFilter(f)}>{f === 'all' ? '전체' : f === 'practice' ? '수련 글' : '자유 글'}</button>)}
+            {(['all', 'practice', 'free'] as Filter[]).map(f => <button key={f} className={`g-btn sm ${filter === f ? 'primary' : ''}`} onClick={() => setFilter(f)}>{f === 'all' ? '전체' : f === 'practice' ? '수업 글' : '자유 글'}</button>)}
             <input type="date" className="px-input" value={from} onChange={e => setFrom(e.target.value)} style={{ width: 150, padding: '4px 8px' }} aria-label="시작일" />
             <span>~</span>
             <input type="date" className="px-input" value={to} onChange={e => setTo(e.target.value)} style={{ width: 150, padding: '4px 8px' }} aria-label="종료일" />
@@ -53,7 +51,7 @@ export default function BookPage() {
             ))}
             {!list.length && <div className="g-dim" style={{ fontSize: 12 }}>고를 글이 없다.</div>}
           </div>
-          <button className="g-btn primary" disabled={!chosen.length} onClick={() => window.print()}>📖 {chosen.length}편으로 책 만들기 (PDF로 저장)</button>
+          <button className="g-btn primary" disabled={!chosen.length} onClick={() => window.print()}>{chosen.length}편으로 책 만들기 (PDF로 저장)</button>
           <div className="g-dim" style={{ fontSize: 11, marginTop: 4 }}>인쇄 창에서 &lsquo;PDF로 저장&rsquo;을 고르면 책 파일이 된다. 수련 사진도 함께 실리지.</div>
         </div>
       </div>
@@ -62,8 +60,8 @@ export default function BookPage() {
       <div className="book">
         <section className="book-cover">
           <div className="book-title">{title}</div>
-          <div className="book-sub">{name} 지음 · {chosen[0]?.date ?? ''} ~ {chosen[chosen.length - 1]?.date ?? ''}</div>
-          <div className="book-sub">산마루 서재에서, 묵당 선생과 함께</div>
+          <div className="book-sub">{chosen[0]?.date ?? ''} ~ {chosen[chosen.length - 1]?.date ?? ''}</div>
+          
         </section>
         <section className="book-toc">
           <div className="book-h">차례</div>

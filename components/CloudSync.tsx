@@ -14,7 +14,7 @@ export type { SyncStatus };
 export async function retrySync() { await syncNow(); }
 
 // 이 화면들은 db-saved를 듣고 스스로 다시 그린다 — 새로고침 안내가 필요 없다
-const LIVE_PAGES = ['/', '/story', '/journey'];
+const LIVE_PAGES = ['/', '/calendar'];
 
 export default function CloudSync() {
   const path = usePathname();

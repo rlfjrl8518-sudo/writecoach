@@ -1,12 +1,11 @@
 {
-  "name": "백지첩 — 산마루 서재",
+  "name": "백지첩",
   "short_name": "백지첩",
-  "description": "노작가 묵당의 서재에서 하루 한 수씩, 매일 쓰는 글쓰기 수련",
+  "description": "원고지에 쓰고, 고치고, 다시 쓰는 글쓰기 공책",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#ece3d0",
-  "theme_color": "#ece3d0",
-  "orientation": "portrait-primary",
+  "background_color": "#F7F4EC",
+  "theme_color": "#F7F4EC",
   "icons": [
     {
       "src": "/icon-192.png",
