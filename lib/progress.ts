@@ -1,9 +1,10 @@
 /* ═══════════════════════════════════════════════════════════════
-   진도 — 24수 수업에서 어디까지 했는지, 언제 썼는지.
+   진도 — 수업을 어디까지 했는지, 언제 썼는지.
    전부 저장된 기록(writings·drillLogs)에서 계산한다. 따로 저장하는 상태는 없다.
 ═══════════════════════════════════════════════════════════════ */
 import type { DB, WritingEntry } from './db';
-import { CHAPTERS, ALL_SU, TOTAL_SU, chapterOf, type Chapter, type Su, type Dim } from './curriculum';
+import type { Dim } from './curriculum';
+import { LESSONS, type Lesson } from './lessons';
 
 /* ── 날짜 (로컬 기준) ── */
 export function dayKey(d: Date | string): string {
@@ -29,6 +30,11 @@ export interface DrillLog {
   createdAt: string;
   su?: number;
   step?: Step;
+  /** 수업 id (lib/lessons.ts) */
+  lesson?: string;
+  /** 써 보기에서 쓴 글과 받은 첨삭 */
+  text?: string;
+  feedback?: string;
 }
 
 /** 예전 버전(게임 요소가 있던 때)의 저장 상태. 지금은 쓰지 않지만 기기 간 동기화에서 지우지 않도록 형식만 남긴다. */
@@ -43,41 +49,28 @@ export interface GameState {
 }
 export const DEFAULT_GAME: GameState = { name: '', cycle: 1, cycleStart: '1970-01-01T00:00:00.000Z', seenScenes: [], trials: [], letters: [] };
 
-/* ── 수 진도 ── */
-export interface SuProgress { su: Su; steps: Record<Step, boolean>; done: boolean }
-const noSteps = (): Record<Step, boolean> => ({ warmup: false, write: false, revise: false });
-
-function progressMap(db: DB): Map<number, SuProgress> {
-  const m = new Map<number, SuProgress>();
-  for (const su of ALL_SU) m.set(su.n, { su, steps: noSteps(), done: false });
-  const mark = (n: number | undefined, step: Step) => {
-    const p = n ? m.get(n) : undefined; if (!p) return;
-    p.steps[step] = true;
-    p.done = p.steps.warmup && p.steps.write && p.steps.revise;
-  };
-  (db.drillLogs ?? []).forEach(d => { if (d.step && STEPS.includes(d.step)) mark(d.su, d.step); });
-  db.writings.forEach(w => mark(w.su, 'write'));
-  return m;
-}
-
-export interface ChapterView { ch: Chapter; sus: SuProgress[]; doneCount: number }
-export interface Progress {
-  chapters: ChapterView[];
-  /** 다음에 배울 수 (모두 마쳤으면 null) */
-  current: SuProgress | null;
-  doneCount: number;
-}
-export function progress(db: DB): Progress {
-  const m = progressMap(db);
-  const chapters = CHAPTERS.map(ch => {
-    const sus = ch.sus.map(s => m.get(s.n)!);
-    return { ch, sus, doneCount: sus.filter(s => s.done).length };
+/* ── 수업 진도 ── */
+/** 예전 24수 번호 → 지금 수업 id (예전 기록도 마친 것으로 센다) */
+const LEGACY_SU: Record<number, string> = {
+  1: 'fact', 2: 'number', 3: 'sense', 4: 'narrow', 5: 'evidence', 6: 'body', 7: 'object', 8: 'cool',
+  9: 'one-idea', 10: 'modifier', 11: 'subject', 12: 'rhythm', 13: 'my-metaphor', 14: 'both-feelings', 15: 'redefine', 16: 'seat',
+  17: 'first-line', 18: 'center', 19: 'flow', 20: 'ending', 21: 'essay-fix', 22: 'us', 23: 'title', 24: 'voice',
+};
+/** 써 보기를 한 번이라도 한 수업 id */
+export function doneLessons(db: DB): Set<string> {
+  const s = new Set<string>();
+  (db.drillLogs ?? []).forEach(d => {
+    if (d.lesson) s.add(d.lesson);
+    else if (d.su && LEGACY_SU[d.su]) s.add(LEGACY_SU[d.su]);
   });
-  const all = chapters.flatMap(c => c.sus);
-  return { chapters, current: all.find(s => !s.done) ?? null, doneCount: all.filter(s => s.done).length };
+  db.writings.forEach(w => { if (w.su && LEGACY_SU[w.su]) s.add(LEGACY_SU[w.su]); });
+  return s;
 }
-export function suProgress(db: DB, n: number): SuProgress | null {
-  return progressMap(db).get(n) ?? null;
+export interface LessonProgress { done: Set<string>; current: Lesson | null; doneCount: number; total: number }
+export function lessonProgress(db: DB): LessonProgress {
+  const done = doneLessons(db);
+  const known = LESSONS.filter(l => done.has(l.id));
+  return { done, current: LESSONS.find(l => !done.has(l.id)) ?? null, doneCount: known.length, total: LESSONS.length };
 }
 
 /* ── 쓴 날 ── */
@@ -106,4 +99,3 @@ export function weakestDims(db: DB): { dim: Dim; avg: number }[] {
     .sort((a, b) => a.avg - b.avg);
 }
 
-export { TOTAL_SU, chapterOf };

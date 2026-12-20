@@ -9,7 +9,7 @@ import {
 import { analyzeWriting, evaluateAppeal, proofreadWriting, type AppealResult } from '@/lib/openai';
 import { requestSync } from '@/lib/sync';
 import Manuscript from '@/components/Manuscript';
-import { suggestCrafts } from '@/lib/craft';
+import { suggestLessons } from '@/lib/lessons';
 import { confirmDialog } from '@/components/ConfirmDialog';
 
 const TYPES: WriteType[] = ['묘사문', '설명문', '감상문', '의견문', '기사 리드', '카피라이팅', '에세이', '스토리텔링'];
@@ -126,11 +126,11 @@ function AnalysisDetail({ a, compact = false }: { a: WritingAnalysis; compact?: 
         </div>
       )}
       {(() => {
-        const cs = suggestCrafts([...(a.weaknesses || []), ...(a.improvement_suggestions || [])]);
+        const cs = suggestLessons([...(a.weaknesses || []), ...(a.improvement_suggestions || [])]);
         return cs.length > 0 && (
           <div style={{ marginTop: 12, fontSize: 14, lineHeight: 1.75 }}>
-            <div className="g-dim" style={{ fontSize: 12, marginBottom: 2 }}>도움이 될 작법</div>
-            {cs.map(c => <div key={c.id}><Link href={`/practice/craft#${c.id}`} style={{ textDecoration: 'underline', textUnderlineOffset: 2 }}>{c.title}</Link></div>)}
+            <div className="g-dim" style={{ fontSize: 12, marginBottom: 2 }}>도움이 될 수업</div>
+            {cs.map(c => <div key={c.id}><Link href={`/practice?l=${c.id}`} style={{ textDecoration: 'underline', textUnderlineOffset: 2 }}>{c.title}</Link> <span className="g-dim">— {c.point}</span></div>)}
           </div>
         );
       })()}
@@ -263,6 +263,9 @@ function WritingPageInner() {
       setText(''); setTopic('');
       try { localStorage.removeItem(DRAFT_KEY); } catch {}
       setSaved(s => !s);
+      setLoading(false);
+      // 평가가 끝나면 첨삭까지 이어서 받는다 (버튼 한 번 덜 누르게)
+      void handleProofread(text, type, topic, res, 'current', newId);
     } catch (e: unknown) {
       setErr('분석 오류: ' + (e instanceof Error ? e.message : String(e)));
     } finally { setLoading(false); }
@@ -368,8 +371,8 @@ function WritingPageInner() {
 
       <div className="cols">
         {/* 쓰는 면 */}
-        <section className="col-main">
-          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center', marginBottom: 12 }}>
+        <section className="col-main panel">
+          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center', marginBottom: 16 }}>
             <input className="px-input" aria-label="제목" placeholder="제목" value={topic} onChange={e => setTopic(e.target.value)}
               style={{ flex: '1 1 240px', margin: 0, border: 'none', borderBottom: '1px solid var(--rule)', background: 'transparent', padding: '8px 0', fontFamily: 'var(--font-read)', fontSize: 20 }} />
             <select className="px-select" aria-label="갈래" value={type} onChange={e => setType(e.target.value as WriteType)}
@@ -400,7 +403,7 @@ function WritingPageInner() {
               ) : (
                 <>
                   <button className="link-btn quiet" onClick={handleSaveOnly} disabled={loading || !text.trim()}>저장만</button>
-                  <button className="link-btn" onClick={handleAnalyze} disabled={loading || !text.trim()}>{loading ? '읽는 중…' : '평가 받기'}</button>
+                  <button className="g-btn primary" style={{ margin: 0 }} onClick={handleAnalyze} disabled={loading || !text.trim()}>{loading ? '읽는 중…' : '평가·첨삭 받기'}</button>
                 </>
               )}
             </span>
@@ -409,25 +412,28 @@ function WritingPageInner() {
         </section>
 
         {/* 여백: 평가·첨삭 */}
-        <aside className="col-side" aria-label="평가와 첨삭" style={{ gap: 28 }}>
+        <aside className="col-side" aria-label="평가와 첨삭" style={{ gap: 20 }}>
           {loading && <Loading streamLen={streamLen} />}
           {!loading && !result && (
-            <p className="g-dim t-read" style={{ fontSize: 15, lineHeight: 1.9, margin: '6px 0 0' }}>
-              다 쓴 글을 보내면 이 여백에 평가와 첨삭이 붉은 글씨로 달려요.
-            </p>
+            <section className="panel">
+              <h2 className="panel-h">평가 · 첨삭</h2>
+              <p className="g-dim t-read" style={{ fontSize: 15, lineHeight: 1.9, margin: 0 }}>
+                다 쓴 글을 보내면 여기에 평가와 첨삭이 달려요.
+              </p>
+            </section>
           )}
 
           {result && !loading && (
-            <section>
-              <h2 className="g-h">평가</h2>
+            <section className="panel">
+              <h2 className="panel-h">평가</h2>
               <AnalysisDetail a={result} compact={!analysisOpen} />
               <button className="link-btn quiet" onClick={() => setAnalysisOpen(v => !v)}>{analysisOpen ? '짧게 보기' : '자세히 보기'}</button>
             </section>
           )}
 
           {result && !loading && (
-            <section>
-              <h2 className="g-h">첨삭</h2>
+            <section className="panel">
+              <h2 className="panel-h">첨삭</h2>
               {!(proofreadForKey === 'current' && proofreadLoading) && !curProof ? (
                 <button className="link-btn" disabled={proofreadLoading}
                   onClick={() => handleProofread(analyzedText, analyzedType, analyzedTopic, result, 'current', currentEntryId)}>첨삭 받기</button>
@@ -469,9 +475,9 @@ function WritingPageInner() {
 
       {/* 지난 글 */}
       {history.length > 0 && (
-        <section style={{ marginTop: 64, maxWidth: 1040 }}>
-          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, marginBottom: 10 }}>
-            <h2 className="g-h" style={{ margin: 0 }}>지난 글 {filteredHistory.length}편</h2>
+        <section className="panel" style={{ marginTop: 28, maxWidth: 1040 }}>
+          <div className="panel-h" style={{ alignItems: 'center', flexWrap: 'wrap' }}>
+            <h2 style={{ font: 'inherit', margin: 0 }}>지난 글 {filteredHistory.length}편</h2>
             <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
               <input className="px-input" aria-label="지난 글 찾기" placeholder="찾기" value={historyQuery} onChange={e => setHistoryQuery(e.target.value)}
                 style={{ width: 180, margin: 0, fontSize: 13, padding: '6px 10px' }} />

@@ -3,12 +3,10 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { loadDB, type DB } from '@/lib/db';
-import { progress, writtenDays, monthSummary, todayKey } from '@/lib/progress';
-import { chapterOf, WORDS, QUESTIONS } from '@/lib/curriculum';
-import { craftOfDay } from '@/lib/craft';
+import { lessonProgress, writtenDays, monthSummary, todayKey } from '@/lib/progress';
+import { WORDS, QUESTIONS } from '@/lib/curriculum';
 
 const DRAFT_KEY = 'writing_draft';
-const STEP_NAME = { warmup: '고쳐 쓰기', write: '한 편 쓰기', revise: '퇴고' } as const;
 const WEEKDAY = ['일', '월', '화', '수', '목', '금', '토'];
 
 function hash(s: string) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
@@ -38,11 +36,8 @@ export default function TodayPage() {
 
   if (!db) return null;
 
-  const pv = progress(db);
-  const craft = craftOfDay(today);
+  const pv = lessonProgress(db);
   const cur = pv.current;
-  const ch = cur ? chapterOf(cur.su.n) : null;
-  const nextStep = cur ? (!cur.steps.warmup ? null : !cur.steps.write ? 'write' : !cur.steps.revise ? 'revise' : null) : null;
   const days = writtenDays(db);
   const month = monthSummary(db);
   const recent = [...db.writings].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5);
@@ -69,14 +64,13 @@ export default function TodayPage() {
       </header>
 
       <div className="cols">
-        <section className="col-main">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: '4px 12px', marginBottom: 12 }}>
-            <h2 className="g-h" style={{ margin: 0, whiteSpace: 'nowrap' }}>오늘 쓰기</h2>
-            <span className="t-read" style={{ fontSize: 15, color: 'var(--ink-3)' }}>
-              {prompt.label} <span style={{ color: 'var(--ink)' }}>{prompt.text}</span>
-              <button className="link-btn quiet" style={{ marginLeft: 12, padding: '4px 0', fontSize: 13 }} onClick={() => setRoll(r => r + 1)}>다른 것</button>
-            </span>
-          </div>
+        <section className="col-main panel">
+          <h2 className="panel-h">
+            <span>오늘 쓰기</span>
+            <small>{prompt.label} <span style={{ color: 'var(--ink)' }}>{prompt.text}</span>
+              <button className="link-btn quiet" style={{ marginLeft: 10, padding: 0, fontSize: 13 }} onClick={() => setRoll(r => r + 1)}>다른 것</button>
+            </small>
+          </h2>
           <textarea className="manuscript" value={text} onChange={e => saveDraft(e.target.value)}
             placeholder="첫 문장만 적어도 괜찮아요." aria-label="오늘 쓰기" style={{ minHeight: 304 }} />
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 12 }}>
@@ -86,36 +80,22 @@ export default function TodayPage() {
         </section>
 
         <aside className="col-side">
-          <section>
-            <h2 className="g-h">이어서 배우기</h2>
-            {cur && ch ? (
-              <Link href="/practice" className="row-link" style={{ flexDirection: 'column', gap: 4, paddingTop: 2 }}>
-                <small style={{ fontSize: 12 }}>{ch.n}장 {ch.title} · 제{cur.su.n}수</small>
-                <span style={{ fontSize: 21 }}>{cur.su.title}</span>
-                <small style={{ fontSize: 12 }}>{nextStep ? `다음은 ${STEP_NAME[nextStep]}` : '배우기부터'} · 24수 중 {pv.doneCount}수 마침</small>
+          <section className="panel">
+            <h2 className="panel-h"><span>오늘의 수업</span><Link href="/practice">전체 {pv.doneCount}/{pv.total}</Link></h2>
+            {cur ? (
+              <Link href={`/practice?l=${cur.id}`} className="row-link" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 6, padding: 0 }}>
+                <small style={{ fontSize: 12 }}>{cur.group}</small>
+                <span style={{ fontSize: 20 }}>{cur.title}</span>
+                <span className="t-read" style={{ fontSize: 14, lineHeight: 1.7, color: 'var(--ink-2)', whiteSpace: 'normal' }}>{cur.point}</span>
+                <small style={{ fontSize: 12, marginTop: 4 }}>읽고 3~5문장 쓰면 끝</small>
               </Link>
             ) : (
-              <p className="t-read" style={{ margin: 0 }}>24수를 모두 마쳤어요. 목차에서 아무 수나 다시 해 볼 수 있어요.</p>
+              <p className="t-read" style={{ margin: 0 }}>모든 수업을 한 번씩 해 봤어요. 목록에서 아무거나 다시 해 볼 수 있어요.</p>
             )}
           </section>
 
-          <section>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-              <h2 className="g-h">오늘의 작법</h2>
-              <Link href="/practice/craft" className="g-dim" style={{ fontSize: 13, padding: '6px 0' }}>작법 노트</Link>
-            </div>
-            <Link href={`/practice/craft#${craft.id}`} className="row-link" style={{ flexDirection: 'column', gap: 4, paddingTop: 2 }}>
-              <small style={{ fontSize: 12 }}>{craft.theme}</small>
-              <span style={{ fontSize: 19 }}>{craft.title}</span>
-              <small style={{ fontSize: 13, whiteSpace: 'normal', lineHeight: 1.6 }}>{craft.practice}</small>
-            </Link>
-          </section>
-
-          <section>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-              <h2 className="g-h">{m + 1}월</h2>
-              <Link href="/calendar" className="g-dim" style={{ fontSize: 13, padding: '6px 0' }}>달력 · 월간 리포트</Link>
-            </div>
+          <section className="panel">
+            <h2 className="panel-h"><span>{m + 1}월</span><Link href="/calendar">달력 · 월간 리포트</Link></h2>
             <div className="cal" aria-label={`${m + 1}월 쓴 날`}>
               {WEEKDAY.map(w => <div key={w} className="future">{w}</div>)}
               {Array.from({ length: lead }).map((_, i) => <div key={`b${i}`} />)}
@@ -128,8 +108,8 @@ export default function TodayPage() {
             </div>
           </section>
 
-          <section>
-            <h2 className="g-h">최근 글</h2>
+          <section className="panel">
+            <h2 className="panel-h"><span>최근 글</span><Link href="/writing">전체</Link></h2>
             {recent.length === 0
               ? <p className="g-dim" style={{ margin: 0, fontSize: 14 }}>아직 쓴 글이 없어요.</p>
               : recent.map(w => (

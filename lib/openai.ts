@@ -645,3 +645,20 @@ JSON으로만 답하라: {"improved": true/false (기법과 지적 기준으로 
 }
 
 
+
+/* ── 수업 써 보기 — 기법을 썼는지 보고, 한 문장을 고쳐 보인다 ── */
+export interface LessonFeedback { applied: boolean; feedback: string; original: string; better: string }
+export async function evaluateLesson(
+  s: Settings, title: string, point: string, task: string, answer: string,
+): Promise<LessonFeedback> {
+  const system = `당신은 글쓰기 첨삭자다. 글쓴이가 방금 배운 기법 「${title}」을 짧은 글에 실제로 썼는지 정확하게 본다. 말투는 담백한 해요체. 감탄사·이모지·과장된 칭찬 없이. 칭찬은 근거가 있을 때만, 글쓴이의 문장을 짧게 인용해서.`;
+  const user = `기법 요지: ${point}\n과제: ${task}\n\n[글쓴이의 글]\n${answer.slice(0, 2000)}\n
+JSON으로만 답하라:
+{"applied": true/false (기법을 실제로 썼는가),
+ "feedback": "두 문장 이내 — 어느 문장이 기법을 잘 썼는지, 또는 어디가 아직 기법과 반대인지 구체적으로",
+ "original": "이 기법으로 고치면 가장 나아질 글쓴이의 문장 하나를 그대로 인용",
+ "better": "그 문장을 이 기법으로 고친 예시 한 문장 (글쓴이의 내용과 말투를 살려서)"}`;
+  const raw = await callAI(s, system, user, 700, 0.4, true);
+  const r = safeParseJSON<{ applied?: boolean | string; feedback?: string; original?: string; better?: string }>(raw);
+  return { applied: r.applied === true || r.applied === 'true', feedback: r.feedback ?? '', original: r.original ?? '', better: r.better ?? '' };
+}
